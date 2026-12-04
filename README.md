@@ -23,7 +23,7 @@ Story: In 1999, a $125 million NASA orbiter was lost because one team used metri
 
 **Requirements:** [Node.js 18+](https://nodejs.org) and [FFmpeg](https://ffmpeg.org/download.html) on your PATH (Windows: `winget install Gyan.FFmpeg`, macOS: `brew install ffmpeg`). The skill installs Playwright and Chromium on its first run.
 
-**For reference videos:** Python 3.10+. The bundled `watch` and `rea-video` skills set themselves up on first use. `rea-video` installs a Python package of a few hundred MB plus about 150 MB of models. No API key is needed. A free Gemini key makes `watch` faster on long videos.
+**For reference videos:** Python 3.10+. For YouTube links, also install [Deno](https://deno.com) once (`winget install DenoLand.Deno` or `brew install deno`); yt-dlp needs it to download from YouTube reliably. The bundled `watch` and `rea-video` skills set themselves up on first use. `rea-video` installs a Python package of a few hundred MB plus about 150 MB of models. No API key is needed. A free Gemini key makes `watch` faster on long videos.
 
 **Optional, for free voiceover:** `pip install edge-tts`. This uses Microsoft's online voices and needs an internet connection. Without it you get captions-only videos.
 

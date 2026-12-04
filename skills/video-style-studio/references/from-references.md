@@ -25,7 +25,16 @@ This workflow uses the other skills bundled in this repository. Each one is a si
 Ask for a short slug for the style (for example `my-channel`) if the user didn't name one. Put everything under `<user-dir>/refs/<slug>/`.
 
 - Local files: use them where they are.
-- URLs: download with `yt-dlp -f "bv*[height<=1080]+ba/b" -o "<user-dir>/refs/<slug>/%(id)s.%(ext)s" <url>`. `watch`'s setup installs yt-dlp; run that if yt-dlp is missing.
+- URLs: YouTube (normal, Shorts and youtu.be links), TikTok, Instagram, X and most other sites work. Download with:
+
+  ```
+  yt-dlp -f "bv*[height<=1080]+ba/b" --merge-output-format mp4 -o "<user-dir>/refs/<slug>/%(id)s.%(ext)s" <url>
+  ```
+
+  - yt-dlp missing: run `watch`'s setup, which installs it, or `pip install -U yt-dlp`.
+  - Warning "No supported JavaScript runtime": YouTube needs one for reliable downloads. Ask the user to install Deno once (`winget install DenoLand.Deno`, `brew install deno`, or `curl -fsSL https://deno.land/install.sh | sh`).
+  - Error "Sign in to confirm you're not a bot", or another 403: first update yt-dlp (`pip install -U yt-dlp`), because YouTube changes often. If it still fails, ask the user before adding `--cookies-from-browser chrome` (or their browser). That uses their own YouTube login. Otherwise, ask them to download the video themselves and give you the file.
+  - Private, members-only or age-restricted videos need the cookies option, or a file from the user.
 
 ### A2. Understand each video (watch)
 
