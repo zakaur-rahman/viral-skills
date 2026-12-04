@@ -1,6 +1,6 @@
 {
   "name": "video-style-studio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Turn a story into a video in a named YouTube channel style, built in Three.js and rendered with Playwright + FFmpeg. Can also learn new styles from reference clips.",
   "author": { "name": "zakaur-rahman" },
   "license": "MIT"

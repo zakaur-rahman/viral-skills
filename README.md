@@ -14,7 +14,7 @@ Story: In 1999, a $125 million NASA orbiter was lost because one team used metri
 
 ![22-second demo: the Mars Climate Orbiter story in the 3D documentary style](docs/demo.gif)
 
-*This is the result of that prompt: a 22-second, 1080p demo with voiceover (the GIF has no sound), made by the skill in about 40 seconds of rendering. The scene, script and timings are in [`examples/mars-orbiter/`](examples/mars-orbiter/).*
+*This is the result of that prompt: a 22-second, 1080p demo with voiceover, music and sound effects (the GIF has no sound), made by the skill in about 40 seconds of rendering. The scene, script and timings are in [`examples/mars-orbiter/`](examples/mars-orbiter/).*
 
 ## Install
 
@@ -76,9 +76,14 @@ The skill pulls frames, measures cut pacing, builds a contact sheet and writes a
 
 1. **Style:** it loads only the style guide you named, so it doesn't fill the context window.
 2. **Shot list and voiceover:** your story becomes one narration line per shot. `scripts/narrate.mjs` reads each line aloud with edge-tts and times every shot to the exact length of its line.
-3. **Scene:** a single `index.html` Three.js scene, using CC0 assets (Poly Haven, ambientCG, Quaternius) for realistic styles.
-4. **Render:** `scripts/render_video.mjs` freezes the browser clock and steps it one frame at a time. No dropped frames, however heavy the scene. FFmpeg then encodes an H.264 MP4.
-5. **Critique:** it pulls one frame per second, checks them for clipping, floating feet, frozen poses, lighting drift and cut-off captions, then fixes and re-renders (up to 3 passes).
+3. **Music & sound effects:** `scripts/mix_audio.mjs` adds a music bed and sound effects timed to the shots, lowers the music under the voice and normalizes loudness for YouTube (-14 LUFS). The built-in sounds are synthesized by FFmpeg, so they're free, license-free and work offline:
+   - Music beds: `drone`, `tension`, `pulse`
+   - Effects: `whoosh`, `boom`, `impact`, `riser`, `pop`, `click`, `ding`
+
+   You can also bring your own music, for example from the YouTube Audio Library or Pixabay Music. Never use commercial songs, because platforms claim or mute them.
+4. **Scene:** a single `index.html` Three.js scene, using CC0 assets (Poly Haven, ambientCG, Quaternius) for realistic styles.
+5. **Render:** `scripts/render_video.mjs` freezes the browser clock and steps it one frame at a time. No dropped frames, however heavy the scene. FFmpeg then encodes an H.264 MP4.
+6. **Critique:** it pulls one frame per second and checks them for clipping, floating feet, frozen poses, lighting drift and cut-off captions. It also checks that no sound effect drowns out the voice. Then it fixes and re-renders, up to 3 passes.
 
 Output goes to `video/<project>/` in your current folder.
 
@@ -101,7 +106,8 @@ To re-render the demo yourself:
 ```
 cd examples/mars-orbiter
 node ../../skills/video-style-studio/scripts/narrate.mjs narration.txt . en-US-GuyNeural +15% 0.25
-node ../../skills/video-style-studio/scripts/render_video.mjs index.html demo.mp4 22.4 24 1920 1080 --audio=narration.wav
+node ../../skills/video-style-studio/scripts/mix_audio.mjs .
+node ../../skills/video-style-studio/scripts/render_video.mjs index.html demo.mp4 22.4 24 1920 1080 --audio=mix.wav
 ```
 
 ## License

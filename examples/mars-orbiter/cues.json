@@ -1,0 +1,11 @@
+{
+  "music": "drone",
+  "musicVolume": 0.35,
+  "sfx": [
+    { "at": "shot 2", "sound": "whoosh", "volume": 0.5 },
+    { "at": "shot 3", "sound": "riser", "duration": 2.5, "volume": 0.6 },
+    { "at": "shot 4", "sound": "boom", "volume": 0.5 },
+    { "at": "shot 5", "sound": "riser", "duration": 2, "volume": 0.5 },
+    { "at": "shot 5", "offset": 3.2, "sound": "impact", "volume": 0.9 }
+  ]
+}
