@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<!-- Example made with video-style-studio, style "3d-documentary" (alias Fern). Story: Mars Climate Orbiter, 1999. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1018; }
+  canvas { display: block; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  #vignette { background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%); }
+  #grain { opacity: .07; mix-blend-mode: overlay; }
+  #label {
+    position: absolute; left: 5vw; bottom: 7vh; color: #d9e2ec; opacity: 0;
+    font: 600 1.15vw/1 system-ui, sans-serif; letter-spacing: .28em; text-transform: uppercase;
+  }
+  #label::before { content: ''; display: inline-block; width: 2.2vw; height: 1px; background: #ffb36b; vertical-align: middle; margin-right: 1vw; }
+  #card { background: rgba(11,16,24,.94); display: flex; align-items: center; justify-content: center; gap: 7vw; opacity: 0; }
+  .col { text-align: center; opacity: 0; }
+  .who { font: 600 1vw system-ui, sans-serif; letter-spacing: .3em; color: #8fa3b8; text-transform: uppercase; }
+  .unit { font: 400 8vw/1.1 Georgia, serif; margin: 1.5vh 0; }
+  .say { font: italic 1.6vw Georgia, serif; color: #c4cfdb; }
+  #ne { font: 300 6vw Georgia, serif; color: #5d6f82; opacity: 0; }
+  #black { background: #000; opacity: 0; }
+</style>
+<script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<canvas id="grain" class="layer"></canvas>
+<div id="vignette" class="layer"></div>
+<div id="label"></div>
+<div id="card" class="layer">
+  <div class="col" id="lbf"><div class="who">Lockheed Martin software</div><div class="unit" style="color:#ffb36b">lbf·s</div><div class="say">pound-force seconds</div></div>
+  <div id="ne">≠</div>
+  <div class="col" id="ns"><div class="who">NASA navigation</div><div class="unit" style="color:#cfe0f2">N·s</div><div class="say">newton-seconds</div></div>
+</div>
+<div id="black" class="layer"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const ease = (x) => x * x * (3 - 2 * x);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const W = innerWidth, H = innerHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b1018');
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.01, 500);
+
+// Lighting: warm key (the Sun), cool rim from behind, faint slate fill.
+const sun = new THREE.DirectionalLight('#ffd2a1', 3.2);
+sun.position.set(-10, 2, -3); // side light: day/night edge on Mars
+scene.add(sun);
+const rim = new THREE.DirectionalLight('#5d7fa8', 1.6);
+rim.position.set(8, 2, -10);
+scene.add(rim);
+scene.add(new THREE.AmbientLight('#1c2733', 0.35));
+
+// Stars
+const starPos = [];
+for (let i = 0; i < 2500; i++) {
+  const v = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(200);
+  starPos.push(v.x, v.y, v.z);
+}
+const stars = new THREE.Points(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3)),
+  new THREE.PointsMaterial({ color: '#9fb2c8', size: 0.45, sizeAttenuation: true }),
+);
+scene.add(stars);
+
+// Mars: procedural, seeded texture used as colour and bump.
+const tex = document.createElement('canvas');
+tex.width = 2048; tex.height = 1024;
+const g = tex.getContext('2d');
+g.fillStyle = '#8a4a30'; g.fillRect(0, 0, 2048, 1024);
+for (let i = 0; i < 2600; i++) {
+  const x = rand() * 2048, y = rand() * 1024, r = 4 + rand() ** 3 * 160;
+  const light = rand() > 0.55;
+  g.fillStyle = light ? `rgba(196,128,88,${0.05 + rand() * 0.12})` : `rgba(58,30,22,${0.05 + rand() * 0.16})`;
+  g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2); g.fill();
+}
+for (let i = 0; i < 500; i++) { // craters
+  const x = rand() * 2048, y = 80 + rand() * 864, r = 2 + rand() ** 2 * 18;
+  g.strokeStyle = 'rgba(40,20,14,.35)'; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+}
+g.fillStyle = 'rgba(235,228,222,.85)'; g.fillRect(0, 0, 2048, 38); // polar cap
+const marsTex = new THREE.CanvasTexture(tex);
+marsTex.colorSpace = THREE.SRGBColorSpace;
+const mars = new THREE.Mesh(
+  new THREE.SphereGeometry(5, 128, 96),
+  new THREE.MeshStandardMaterial({ map: marsTex, bumpMap: marsTex, bumpScale: 3, roughness: 0.95 }),
+);
+mars.rotation.z = 0.35;
+scene.add(mars);
+
+// Thin atmosphere: fresnel glow shell.
+const atmo = new THREE.Mesh(
+  new THREE.SphereGeometry(5.12, 96, 64),
+  new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { color: { value: new THREE.Color('#ff9f73') } },
+    vertexShader: `varying vec3 n; varying vec3 v;
+      void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); v = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform vec3 color; varying vec3 n; varying vec3 v;
+      void main(){ float f = pow(1. - max(dot(n, v), 0.), 4.); gl_FragColor = vec4(color, f * .9); }`,
+  }),
+);
+scene.add(atmo);
+
+// Orbiter: gold-foil bus, single blue solar wing, dish, engine nozzle.
+const orbiter = new THREE.Group();
+const foil = new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 0.85, roughness: 0.35, emissive: '#ff5a1f', emissiveIntensity: 0 });
+const panelMat = new THREE.MeshStandardMaterial({ color: '#1d2c4a', metalness: 0.6, roughness: 0.3, emissive: '#ff5a1f', emissiveIntensity: 0 });
+orbiter.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.12), foil));
+const wing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.005, 0.14), panelMat);
+wing.position.x = -0.3;
+orbiter.add(wing);
+const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.08), foil);
+strut.rotation.z = Math.PI / 2; strut.position.x = -0.1;
+orbiter.add(strut);
+const dish = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.03, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#dfe5ea', side: THREE.DoubleSide, roughness: 0.4 }));
+dish.position.set(0, 0.1, 0);
+orbiter.add(dish);
+const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#444', metalness: 0.9, roughness: 0.4, side: THREE.DoubleSide }));
+nozzle.position.set(0, -0.1, 0);
+orbiter.add(nozzle);
+scene.add(orbiter);
+
+// Glow sprite, shared by the engine burn and re-entry heating.
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = glowCanvas.height = 128;
+const gg = glowCanvas.getContext('2d');
+const grad = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
+grad.addColorStop(0, 'rgba(255,240,220,1)'); grad.addColorStop(0.25, 'rgba(255,179,107,.8)'); grad.addColorStop(1, 'rgba(255,90,31,0)');
+gg.fillStyle = grad; gg.fillRect(0, 0, 128, 128);
+const glowTex = new THREE.CanvasTexture(glowCanvas);
+const makeGlow = () => new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+const engineGlow = makeGlow();
+engineGlow.position.set(0, -0.15, 0);
+orbiter.add(engineGlow);
+const heatGlow = makeGlow();
+scene.add(heatGlow);
+const trail = Array.from({ length: 40 }, () => { const s = makeGlow(); scene.add(s); return s; });
+const trailSeed = trail.map(() => [rand(), rand(), rand()]);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.82));
+composer.addPass(new OutputPass());
+
+// Film grain: a few pre-made noise frames, cycled by frame index so renders stay deterministic.
+const grainEl = document.getElementById('grain');
+grainEl.width = W / 2; grainEl.height = H / 2;
+const gctx = grainEl.getContext('2d');
+const grainFrames = Array.from({ length: 6 }, () => {
+  const img = gctx.createImageData(grainEl.width, grainEl.height);
+  for (let i = 0; i < img.data.length; i += 4) { const v = rand() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  return img;
+});
+
+const $ = (id) => document.getElementById(id);
+const fadeIn = (el, p, start, len = 0.12) => (el.style.opacity = clamp01((p - start) / len));
+
+// One function per narration line, in timings.json order. p = 0..1 progress through the shot.
+const shotFns = [
+  // 1. Establishing: Mars right of frame, orbiter arriving in the foreground. Slow dolly-in.
+  (p) => {
+    camera.position.set(-3.2, 0.9, 14.5 - 1.6 * ease(p));
+    camera.lookAt(-1.4, 0, 0);
+    orbiter.position.set(-4.4 + 0.9 * p, 0.55, 9.6 - 0.8 * p);
+    orbiter.rotation.set(0.3, 0.6 + 0.2 * p, 0.1);
+    engineGlow.material.opacity = 0;
+    label('September 1999 · Mars', fadeIn($('label'), p, 0.08, 0.15));
+  },
+  // 2. Orbit insertion burn: engine lit, orbiter arcs round and slips behind the limb. Static camera, slight push.
+  (p) => {
+    camera.position.set(-2, 1, 15.5 - 0.8 * p);
+    camera.lookAt(0.6, 0, 0);
+    const th = 2.6 - 3.6 * ease(p); // ends well behind the limb
+    orbiter.position.set(5.8 * Math.cos(th), 0.35, 5.8 * Math.sin(th));
+    orbiter.rotation.set(0, -th, Math.PI / 2);
+    burn(0.9);
+    label('Orbit insertion burn', fadeIn($('label'), p, 0.1));
+  },
+  // 3. The limb, empty. Nothing comes round.
+  (p) => {
+    camera.position.set(1.5 + 0.4 * p, 0.5, 10.5);
+    camera.lookAt(4.6, 0, 0);
+    orbiter.position.set(0, 0, -50);
+    burn(0);
+    label('Signal lost', fadeIn($('label'), p, 0.25));
+  },
+  // 4. Chapter card: the unit mismatch.
+  (p) => {
+    $('label').style.opacity = 0;
+    fadeIn($('card'), p, 0, 0.08);
+    fadeIn($('lbf'), p, 0.05);
+    fadeIn($('ns'), p, 0.48);
+    fadeIn($('ne'), p, 0.75);
+  },
+  // 5. Grazing the atmosphere: heating builds, trail streams back, fade to black.
+  (p) => {
+    $('card').style.opacity = 0;
+    // Camera level with the orbiter so it reads against space, just above the limb, not parked on the ground.
+    camera.position.set(0.25, 4.98, 2.4);
+    camera.lookAt(0, 5.29, 0); // horizon in the lower third, open space above
+    const phi = Math.PI / 2 + 0.1 - 0.2 * p;
+    const R = 5.2; // a true 57 km (5.08) hides behind the limb from here; lifted so it reads
+    orbiter.position.set(R * Math.cos(phi), R * Math.sin(phi), 0);
+    orbiter.rotation.set(1.2, 0, 0.1);
+    const heat = clamp01((p - 0.15) / 0.6);
+    foil.emissiveIntensity = panelMat.emissiveIntensity = heat * 0.6;
+    heatGlow.position.copy(orbiter.position).add(new THREE.Vector3(0.05, -0.01, 0));
+    heatGlow.scale.setScalar(0.1 + heat * 0.35);
+    heatGlow.material.opacity = heat;
+    trail.forEach((s, i) => {
+      const [a, b, c] = trailSeed[i];
+      const back = ((a + p * 3) % 1) * 0.6;
+      s.position.copy(orbiter.position).add(new THREE.Vector3(-back, (b - 0.5) * 0.04 + back * 0.05, (c - 0.5) * 0.04));
+      s.scale.setScalar(0.03 + 0.05 * (1 - back / 0.6));
+      s.material.opacity = heat * (1 - back / 0.6) * 0.8;
+    });
+    label('57 km above Mars', fadeIn($('label'), p, 0.1));
+    $('black').style.opacity = clamp01((p - 0.86) / 0.14);
+  },
+];
+
+let labelText = '';
+function label(text) { if (text !== labelText) $('label').textContent = labelText = text; }
+function burn(level) {
+  engineGlow.material.opacity = level;
+  engineGlow.scale.setScalar(level * (0.22 + 0.02 * Math.sin(performance.now() / 25)));
+}
+function resetShot() {
+  foil.emissiveIntensity = panelMat.emissiveIntensity = 0;
+  heatGlow.material.opacity = 0;
+  trail.forEach((s) => (s.material.opacity = 0));
+  burn(0);
+  $('black').style.opacity = 0;
+}
+
+const { shots } = await (await fetch('timings.json')).json();
+let lastShot = -1;
+function frame() {
+  const t = performance.now() / 1000;
+  let i = shots.findIndex((s) => t < s.to);
+  if (i === -1) i = shots.length - 1;
+  const s = shots[i];
+  if (i !== lastShot) { resetShot(); lastShot = i; }
+  shotFns[i](clamp01((t - s.from) / (s.to - s.from)));
+  mars.rotation.y = 0.4 + t * 0.01;
+  gctx.putImageData(grainFrames[Math.floor(t * 24) % grainFrames.length], 0, 0);
+  composer.render();
+  requestAnimationFrame(frame);
+}
+
+await document.fonts.ready;
+frame();
+window.__ready = true;
+</script>
+</body>
+</html>

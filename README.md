@@ -4,15 +4,23 @@ An agent skill for **Claude Code** and **Google Antigravity**. Give it a story a
 
 There is no Blender, no GPU render farm and, for six of the seven styles, nothing to pay for.
 
+[![render test](https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg)](https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml)
+
 ```
 /video-style-studio
 Style: Fern
-Story: In 1999, a $125 million NASA orbiter burned up because one team used metric units and the other used imperial.
+Story: In 1999, a $125 million NASA orbiter was lost because one team used metric units and the other used imperial.
 ```
+
+![22-second demo: the Mars Climate Orbiter story in the 3D documentary style](docs/demo.gif)
+
+*This is the result of that prompt: a 22-second, 1080p demo with voiceover (the GIF has no sound), made by the skill in about 40 seconds of rendering. The scene, script and timings are in [`examples/mars-orbiter/`](examples/mars-orbiter/).*
 
 ## Install
 
 **Requirements:** [Node.js 18+](https://nodejs.org) and [FFmpeg](https://ffmpeg.org/download.html) on your PATH (Windows: `winget install Gyan.FFmpeg`, macOS: `brew install ffmpeg`). The skill installs Playwright and Chromium on its first run.
+
+**Optional, for free voiceover:** `pip install edge-tts`. This uses Microsoft's online voices and needs an internet connection. Without it you get captions-only videos.
 
 ### Claude Code (plugin)
 
@@ -67,7 +75,7 @@ The skill pulls frames, measures cut pacing, builds a contact sheet and writes a
 ## How it works
 
 1. **Style:** it loads only the style guide you named, so it doesn't fill the context window.
-2. **Shot list:** your story becomes timed shots, camera moves and captions, paced like the style.
+2. **Shot list and voiceover:** your story becomes one narration line per shot. `scripts/narrate.mjs` reads each line aloud with edge-tts and times every shot to the exact length of its line.
 3. **Scene:** a single `index.html` Three.js scene, using CC0 assets (Poly Haven, ambientCG, Quaternius) for realistic styles.
 4. **Render:** `scripts/render_video.mjs` freezes the browser clock and steps it one frame at a time. No dropped frames, however heavy the scene. FFmpeg then encodes an H.264 MP4.
 5. **Critique:** it pulls one frame per second, checks them for clipping, floating feet, frozen poses, lighting drift and cut-off captions, then fixes and re-renders (up to 3 passes).
@@ -84,6 +92,16 @@ Visual styles aren't owned, but channels' logos, characters, intros and names ar
 cd skills/video-style-studio/scripts
 npm install && npx playwright install chromium
 npm test   # renders a 2 s test scene to selftest.mp4
+```
+
+GitHub runs the same test on every push (the badge above).
+
+To re-render the demo yourself:
+
+```
+cd examples/mars-orbiter
+node ../../skills/video-style-studio/scripts/narrate.mjs narration.txt . en-US-GuyNeural +15% 0.25
+node ../../skills/video-style-studio/scripts/render_video.mjs index.html demo.mp4 22.4 24 1920 1080 --audio=narration.wav
 ```
 
 ## License

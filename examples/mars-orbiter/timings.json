@@ -1,0 +1,30 @@
+{
+  "total": 22.394,
+  "shots": [
+    {
+      "from": 0,
+      "to": 5.698,
+      "text": "September 1999. NASA's Mars Climate Orbiter reaches Mars."
+    },
+    {
+      "from": 5.698,
+      "to": 9.812,
+      "text": "It fires its engine to enter orbit, and slips behind the planet."
+    },
+    {
+      "from": 9.812,
+      "to": 12.03,
+      "text": "It never comes back."
+    },
+    {
+      "from": 12.03,
+      "to": 17.8,
+      "text": "One team's software used pound-force seconds. The other expected newton-seconds."
+    },
+    {
+      "from": 17.8,
+      "to": 22.394,
+      "text": "The orbiter flew just fifty-seven kilometres above Mars, and was lost."
+    }
+  ]
+}

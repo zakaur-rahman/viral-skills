@@ -44,12 +44,19 @@ await mkdir(path.dirname(path.resolve(outFile)), { recursive: true });
 
 const browser = await chromium.launch({
   headless: true,
+  // Full Chromium in new-headless mode: ~20x faster WebGL screenshots than the default headless shell.
+  channel: 'chromium',
   // ANGLE/D3D11 gives hardware WebGL on Windows; elsewhere Chromium picks its own backend.
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
+  // high_performance_gpu picks the discrete GPU on laptops that have two.
+  // unsafe-swiftshader allows software WebGL on GPU-less machines (CI); it is only "unsafe" for untrusted pages.
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--enable-unsafe-swiftshader',
+    ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', (e) => console.error('[scene error]', e.message));
-page.on('console', (m) => m.type() === 'error' && console.error('[scene console]', m.text()));
+// Optional files whose 404 is not an error: timings.json (only with narration) and the browser's favicon request.
+const optional = /\/(timings\.json|favicon\.ico)$/;
+page.on('console', (m) => m.type() === 'error' && !optional.test(m.location().url) && console.error('[scene console]', m.text()));
 
 // Virtual clock: performance.now / requestAnimationFrame / CSS animations only advance when we step.
 await page.addInitScript(() => {
@@ -98,7 +105,10 @@ server.close();
 // Catch the most common scene bug: animation not driven by performance.now, so every frame is identical.
 const frames = (await readdir(framesDir)).sort();
 const [first, last] = await Promise.all([frames[0], frames.at(-1)].map((f) => readFile(path.join(framesDir, f))));
-if (frames.length > 1 && first.equals(last)) console.warn('WARNING: first and last frames are identical - is the scene animating from performance.now()?');
+if (frames.length > 1 && first.equals(last)) {
+  console.error('ERROR: first and last frames are identical - is the scene animating from performance.now()?');
+  process.exitCode = 1; // still encode, so the MP4 can be inspected
+}
 
 const ff = ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(framesDir, 'f%05d.jpg')];
 if (audio) ff.push('-i', path.resolve(audio), '-af', 'apad', '-shortest', '-c:a', 'aac', '-b:a', '192k');

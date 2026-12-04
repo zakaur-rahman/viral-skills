@@ -32,7 +32,22 @@ The bundled guides are starting points written without frame analysis. If the us
 Create `video/<project-slug>/` in the current workspace. Write `shots.md` with one row per shot: time range, what we see, the camera move, the on-screen text and the narration line. Use the shot length, camera language and pacing from the style guide.
 
 - **Make a 10–20 second demo first** unless the user asked for the full length. Scale up only after they approve the demo.
-- Narration: if the user gives a voiceover file, time the shots to it (`ffprobe` gives its duration). If not, the video uses burned-in captions only. You may offer free text-to-speech such as `edge-tts` (`pip install edge-tts`), but ask before installing anything.
+
+### Narration (shot timing comes from it)
+
+Write the narration into `video/<slug>/narration.txt`, **one line per shot**. An empty line makes a short silent shot. Then:
+
+```
+node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3]
+```
+
+This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. Render for `total` seconds with `--audio=narration.wav`.
+
+- The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
+- Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
+- If the demo is over 20 s, shorten the lines, don't speed the voice up past about `+20%`.
+- If the user brings their own voiceover, skip the script. Time the shots to their file instead (`ffprobe` gives its duration).
+- If edge-tts can't be used (no internet, or the user declines), make a captions-only video.
 
 ## 3. Build the scene
 
@@ -43,6 +58,7 @@ Start from `<skill-dir>/templates/scene.html`. Copy it to `video/<project-slug>/
 - **Ready flag:** load every asset (GLB, HDRI, textures, fonts) first, then set `window.__ready = true`. Do it outside `requestAnimationFrame`, because rAF is frozen until rendering starts.
 - **Paths:** assets go in `video/<project-slug>/assets/` and are loaded by relative path. The renderer serves the folder over http.
 - **Overlays:** captions and graphics are HTML/CSS on top of the canvas, driven by the same `t`.
+- **Shot timing:** the template loads `timings.json` before `__ready` and maps each narration line onto a shot. Keep one shot per narration line.
 - **Three.js:** load from the CDN import map in the template. Use addons such as `GLTFLoader`, `RGBELoader` and `EffectComposer` from `three/addons/`.
 
 Assets: when the style guide asks for realism, download free CC0 assets instead of modelling from primitives. Good sources are Poly Haven (HDRIs, PBR textures, models), ambientCG (textures) and Quaternius or Poly Pizza (CC0 rigged characters, as GLB). List every asset with its source and license in `video/<project-slug>/credits.md`.

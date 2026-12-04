@@ -1,0 +1,28 @@
+name: render test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/video-style-studio/scripts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Renders the 2 s template scene; fails if WebGL, the clock, the ready flag or FFmpeg break.
+      - run: npm test
+      - name: Check the MP4 has 60 frames
+        run: test "$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nw=1:nk=1 selftest.mp4)" = "60"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: skills/video-style-studio/scripts/selftest.mp4

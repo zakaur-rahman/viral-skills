@@ -63,6 +63,10 @@ const shots = [
   { from: 2, to: 4, caption: 'And this is shot two.', cam: (p) => camera.position.set(Math.sin(p) * 4, 2, Math.cos(p) * 4) }, // orbit
 ];
 
+// With narration, timings.json (made by narrate.mjs) sets each shot's time range and caption.
+const timings = await fetch('timings.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+timings?.shots.forEach((s, i) => shots[i] && Object.assign(shots[i], { from: s.from, to: s.to, caption: s.text }));
+
 const caption = document.getElementById('caption');
 function frame() {
   const t = performance.now() / 1000; // the ONLY time source: the renderer controls it
