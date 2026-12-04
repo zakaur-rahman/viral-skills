@@ -1,4 +1,5 @@
-// Free voiceover with exact shot timing: one narration line per shot -> narration.wav + timings.json.
+// Free voiceover with exact shot and word timing: one narration line per shot -> narration.wav + timings.json
+// (each shot has from/to/text and words: [{ w, from, to }] for word-by-word captions).
 // Usage: node narrate.mjs <lines.txt> <out-dir> [voice=en-US-GuyNeural] [rate=+0%] [gap-seconds=0.3]
 // lines.txt: one shot's narration per line; an empty line = a silent shot (length taken from gap * 4).
 // Needs edge-tts (pip install edge-tts) and an internet connection (Microsoft's online voices).
@@ -16,13 +17,24 @@ const gap = Number(gapArg);
 const lines = (await readFile(linesFile, 'utf8')).replace(/\r/g, '').replace(/\n+$/, '').split('\n');
 
 const run = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' });
-// edge-tts may be on PATH, or only reachable through the Python that installed it.
-const tts = [['edge-tts', []], ['python', ['-m', 'edge_tts']], ['python3', ['-m', 'edge_tts']], ['py', ['-m', 'edge_tts']]]
-  .find(([cmd, pre]) => run(cmd, [...pre, '--version']).status === 0);
-if (!tts) {
+// The edge-tts CLI only reports sentence timing; its Python API also reports every word.
+const python = ['python', 'python3', 'py'].find((cmd) => run(cmd, ['-c', 'import edge_tts']).status === 0);
+if (!python) {
   console.error('edge-tts not found. Install it with: pip install edge-tts');
   process.exit(1);
 }
+const SPEAK = `
+import asyncio, json, sys, edge_tts
+text, voice, rate, out = sys.argv[1:5]
+async def main():
+    words = []
+    with open(out, 'wb') as f:
+        async for c in edge_tts.Communicate(text, voice, rate=rate, boundary='WordBoundary').stream():
+            if c['type'] == 'audio': f.write(c['data'])
+            elif c['type'] == 'WordBoundary': words.append([c['text'], c['offset'] / 1e7, (c['offset'] + c['duration']) / 1e7])
+    print(json.dumps(words))
+asyncio.run(main())
+`;
 const duration = (file) => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).stdout);
 
 const tmp = await mkdtemp(path.join(tmpdir(), 'vss-tts-'));
@@ -30,25 +42,30 @@ const clips = [];
 for (const [i, text] of lines.entries()) {
   const clip = path.join(tmp, `c${i}.wav`);
   const silent = !text.trim();
+  let words = [];
   if (silent) {
     run('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', String(gap * 4), clip]);
   } else {
     const mp3 = path.join(tmp, `c${i}.mp3`);
-    const r = run(tts[0], [...tts[1], '--voice', voice, `--rate=${rate}`, '--text', text, '--write-media', mp3]);
+    const r = run(python, ['-c', SPEAK, text, voice, rate, mp3]);
     if (r.status !== 0) {
       console.error(`edge-tts failed on line ${i + 1}:\n${r.stderr}`);
       process.exit(1);
     }
-    // Pad each line with the gap so the next shot starts after a breath. WAV keeps durations exact.
-    run('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, '-af', `apad=pad_dur=${gap}`, '-ar', '24000', '-ac', '1', clip]);
+    words = JSON.parse(r.stdout.trim().split(/\r?\n/).at(-1));
+    // edge-tts appends up to ~0.8 s of silence; cut each line just after its last word (0.15 s tail so the
+    // word isn't clipped), then pad with the chosen gap. WAV keeps durations exact.
+    const end = words.length ? words.at(-1)[2] + 0.15 : null;
+    run('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, ...(end ? ['-t', end.toFixed(3)] : []), '-af', `apad=pad_dur=${gap}`, '-ar', '24000', '-ac', '1', clip]);
   }
-  clips.push({ clip, text: text.trim(), silent });
+  clips.push({ clip, text: text.trim(), silent, words });
 }
 
 let t = 0;
-const shots = clips.map(({ clip, text }) => {
+const shots = clips.map(({ clip, text, words }) => {
   const d = duration(clip);
-  const shot = { from: +t.toFixed(3), to: +(t + d).toFixed(3), text };
+  const at = (x) => +(t + x).toFixed(3);
+  const shot = { from: at(0), to: at(d), text, words: words.map(([w, a, b]) => ({ w, from: at(a), to: at(b) })) };
   t += d;
   return shot;
 });

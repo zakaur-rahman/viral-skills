@@ -53,7 +53,9 @@ const browser = await chromium.launch({
     ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 });
 const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (e) => console.error('[scene error]', e.message));
+let crashed; // set by an uncaught scene error, so loading fails fast instead of waiting out the timeout
+const crash = new Promise((resolve) => (crashed = resolve));
+page.on('pageerror', (e) => { console.error('[scene error]', e.message); crashed(e); });
 // Optional files whose 404 is not an error: timings.json (only with narration) and the browser's favicon request.
 const optional = /\/(timings\.json|favicon\.ico)$/;
 page.on('console', (m) => m.type() === 'error' && !optional.test(m.location().url) && console.error('[scene console]', m.text()));
@@ -82,9 +84,13 @@ await page.addInitScript(() => {
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
 try {
-  await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
-} catch {
-  console.error('Scene never set window.__ready = true (set it after assets load, outside requestAnimationFrame).');
+  const ready = page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
+  const failed = crash.then(() => { throw new Error('crashed'); });
+  await Promise.race([ready, failed]);
+} catch (e) {
+  console.error(e.message === 'crashed'
+    ? 'Scene crashed while loading (see [scene error] above).'
+    : 'Scene never set window.__ready = true (set it after assets load, outside requestAnimationFrame).');
   await browser.close();
   server.close();
   process.exit(1);

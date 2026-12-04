@@ -44,7 +44,7 @@ Write the narration into `video/<slug>/narration.txt`, **one line per shot**. An
 node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3]
 ```
 
-This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. Render for `total` seconds.
+This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text, words: [{ w, from, to }] }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. `words` holds the exact time of every spoken word, for word-by-word captions. The trailing silence edge-tts adds is trimmed, so pacing is tight. Render for `total` seconds, plus a short hold at the end if the last shot needs to land.
 
 - The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
 - Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
