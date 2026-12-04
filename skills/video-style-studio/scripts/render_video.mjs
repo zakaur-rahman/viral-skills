@@ -1,0 +1,112 @@
+// Frame-perfect renderer: serves the scene folder, drives a virtual clock, screenshots every frame, encodes with FFmpeg.
+// Usage: node render_video.mjs <scene/index.html> <out.mp4> [seconds=15] [fps=30] [width=1080] [height=1920] [--audio=file]
+import { chromium } from 'playwright';
+import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { readFile, readdir, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const audio = args.find((a) => a.startsWith('--audio='))?.slice('--audio='.length);
+const [scene, outFile, secondsArg = '15', fpsArg = '30', widthArg = '1080', heightArg = '1920'] =
+  args.filter((a) => !a.startsWith('--'));
+if (!scene || !outFile) {
+  console.error('Usage: node render_video.mjs <scene/index.html> <out.mp4> [seconds] [fps] [width] [height] [--audio=file]');
+  process.exit(1);
+}
+const [seconds, fps, width, height] = [secondsArg, fpsArg, widthArg, heightArg].map(Number);
+
+// Serve the scene folder over http so GLB/HDRI/texture loads work (file:// blocks them).
+const root = path.dirname(path.resolve(scene));
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
+};
+const server = createServer(async (req, res) => {
+  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (file !== root && !file.startsWith(root + path.sep)) return res.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream' }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+}).listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = `http://127.0.0.1:${server.address().port}/${path.basename(scene)}`;
+
+const framesDir = await mkdtemp(path.join(tmpdir(), 'vss-frames-'));
+await mkdir(path.dirname(path.resolve(outFile)), { recursive: true });
+
+const browser = await chromium.launch({
+  headless: true,
+  // ANGLE/D3D11 gives hardware WebGL on Windows; elsewhere Chromium picks its own backend.
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
+});
+const page = await browser.newPage({ viewport: { width, height } });
+page.on('pageerror', (e) => console.error('[scene error]', e.message));
+page.on('console', (m) => m.type() === 'error' && console.error('[scene console]', m.text()));
+
+// Virtual clock: performance.now / requestAnimationFrame / CSS animations only advance when we step.
+await page.addInitScript(() => {
+  let now = 0;
+  let id = 0;
+  let queue = new Map();
+  performance.now = () => now;
+  window.requestAnimationFrame = (cb) => (queue.set(++id, cb), id);
+  window.cancelAnimationFrame = (h) => queue.delete(h);
+  window.__step = (dt) => {
+    now += dt;
+    const run = [...queue.values()];
+    queue = new Map();
+    run.forEach((cb) => cb(now));
+    document.getAnimations().forEach((a) => {
+      if (a.__v === undefined) (a.pause(), (a.__v = 0));
+      a.__v += dt;
+      a.currentTime = a.__v;
+    });
+  };
+});
+
+await page.goto(url, { waitUntil: 'networkidle' });
+await page.evaluate(() => document.fonts.ready);
+try {
+  await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
+} catch {
+  console.error('Scene never set window.__ready = true (set it after assets load, outside requestAnimationFrame).');
+  await browser.close();
+  server.close();
+  process.exit(1);
+}
+
+const totalFrames = Math.ceil(seconds * fps);
+const subSteps = Math.max(1, Math.round(60 / fps)); // physics/animation ticks at ~60Hz
+const dt = 1000 / fps / subSteps; // sub-steps always sum to exactly one frame
+for (let i = 0; i < totalFrames; i++) {
+  await page.evaluate(([n, d]) => { for (let k = 0; k < n; k++) window.__step(d); }, [subSteps, dt]);
+  await page.screenshot({ path: path.join(framesDir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
+  if (i % fps === 0) process.stdout.write(`\rframe ${i}/${totalFrames}`);
+}
+process.stdout.write(`\rframe ${totalFrames}/${totalFrames}\n`);
+await browser.close();
+server.close();
+
+// Catch the most common scene bug: animation not driven by performance.now, so every frame is identical.
+const frames = (await readdir(framesDir)).sort();
+const [first, last] = await Promise.all([frames[0], frames.at(-1)].map((f) => readFile(path.join(framesDir, f))));
+if (frames.length > 1 && first.equals(last)) console.warn('WARNING: first and last frames are identical - is the scene animating from performance.now()?');
+
+const ff = ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(framesDir, 'f%05d.jpg')];
+if (audio) ff.push('-i', path.resolve(audio), '-af', 'apad', '-shortest', '-c:a', 'aac', '-b:a', '192k');
+ff.push('-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.resolve(outFile));
+const { status } = spawnSync('ffmpeg', ff, { stdio: ['ignore', 'ignore', 'inherit'] });
+await rm(framesDir, { recursive: true, force: true });
+if (status !== 0) {
+  console.error('ffmpeg failed - is it installed and on PATH?');
+  process.exit(1);
+}
+console.log(`Rendered: ${path.resolve(outFile)}`);

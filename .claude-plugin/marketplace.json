@@ -1,0 +1,12 @@
+{
+  "name": "viral-skills",
+  "owner": { "name": "zakaur-rahman" },
+  "description": "Agent skills for making viral-style videos in code (Three.js + FFmpeg).",
+  "plugins": [
+    {
+      "name": "video-style-studio",
+      "source": "./",
+      "description": "Story + channel style in, rendered MP4 out. Code-built Three.js videos with a self-critique loop."
+    }
+  ]
+}
