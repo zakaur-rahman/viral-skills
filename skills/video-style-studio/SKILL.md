@@ -1,6 +1,6 @@
 ---
 name: video-style-studio
-description: Turns a story, script or topic into a rendered MP4 in the visual style of a named YouTube channel or style (3D stickman, documentary explainer, pixel explainer, blocky storytime, photoreal 3D short, 3D documentary, hybrid cinematic, or any style the user has taught it). Builds the video in code with Three.js and renders it with Playwright and FFmpeg, then checks its own frames. Use when the user gives a story and names a channel or style to make a video in, or gives reference videos and asks to learn, clone or save a channel's style.
+description: Turns a story, script or topic into a rendered MP4 that looks, moves and sounds like reference videos the user provides, or like a named YouTube channel or style (3D stickman, documentary explainer, pixel explainer, blocky storytime, photoreal 3D short, 3D documentary, hybrid cinematic, or any style it has learned). It reverse-engineers the references shot by shot: characters, lighting, camera, pacing, captions, music and sound effects. It then builds the new video in code with Three.js, adds voiceover, music and sound effects, renders with Playwright and FFmpeg, and checks its own frames against the references. Use when the user gives reference videos (files or URLs) and a new story to make in that style, names a channel or style for a story, or wants a channel's style learned or saved.
 ---
 
 # Video Style Studio
@@ -13,23 +13,26 @@ Check these once per machine and fix what is missing:
 
 1. `node -v` (18+) and `ffmpeg -version` work. If FFmpeg is missing, tell the user how to install it (Windows: `winget install Gyan.FFmpeg`, macOS: `brew install ffmpeg`, Linux: their package manager).
 2. `<skill-dir>/scripts/node_modules` exists. If not, run `npm install` and `npx playwright install chromium` in `<skill-dir>/scripts`.
+3. Only for reference videos: Python 3.10+. `watch` and `rea-video` each have their own setup step, which their SKILL.md files describe. Run them the first time you need them.
 
 ## Which task?
 
-- **The user gave reference videos and wants a style learned or saved:** read `<skill-dir>/references/learn-style.md` and follow it. Stop here.
-- **The user gave a story or topic and a style:** follow steps 1 to 6.
+- **The user gave reference videos**, with or without a story: read `<skill-dir>/references/from-references.md` and follow it. It builds a style profile from the videos, then makes the story through steps 2–6 below. With no story, it saves the profile and stops.
+- **The user gave a story and named a style or channel:** follow steps 1 to 6. If a learned profile for that name has a `refs:` line, read `from-references.md` Part B too.
+
+Sibling folders of `<skill-dir>` hold the bundled helper skills: `watch`, `rea-video`, `shot-director`, `still-to-film`, `webapp-testing` and `threejs-*`. Use them where these steps point to them.
 
 ## 1. Load exactly one style
 
 Style guides live in `<user-dir>/styles/*.md` (learned, these win) and `<skill-dir>/references/styles/*.md` (bundled; skip `_template.md`). Each guide starts with an `aliases:` line. Match what the user said, whether a channel name or a style name, against filenames and aliases. Read **only** the matching guide, plus `<user-dir>/contact-sheets/<slug>.png` if it exists.
 
-No match: tell the user which bundled style is closest. Then offer to learn the real style from 2–5 reference clips they provide.
+No match: tell the user which bundled style is closest. Then offer to learn the real style from 2–5 reference videos they provide (files or URLs).
 
 The bundled guides are starting points written without frame analysis. If the user cares about matching a channel closely, suggest teaching it from real clips.
 
 ## 2. Shot list
 
-Create `video/<project-slug>/` in the current workspace. Write `shots.md` with one row per shot: time range, what we see, the camera move, the on-screen text and the narration line. Use the shot length, camera language and pacing from the style guide.
+Create `video/<project-slug>/` in the current workspace. Write `shots.md` with one row per shot: time range, what we see, the camera move, the on-screen text and the narration line. Use the shot length, camera language and pacing from the style guide. Describe camera moves in `shot-director`'s vocabulary.
 
 - **Make a 10–20 second demo first** unless the user asked for the full length. Scale up only after they approve the demo.
 
@@ -89,7 +92,9 @@ Start from `<skill-dir>/templates/scene.html`. Copy it to `video/<project-slug>/
 
 Assets: when the style guide asks for realism, download free CC0 assets instead of modelling from primitives. Good sources are Poly Haven (HDRIs, PBR textures, models), ambientCG (textures) and Quaternius or Poly Pizza (CC0 rigged characters, as GLB). List every asset with its source and license in `video/<project-slug>/credits.md`.
 
-Never reproduce a channel's logo, watermark, intro, mascot or recurring characters, or its name, in the video. Match the *style*, and make the characters original.
+For implementation details beyond the template (PBR materials, GLB loading and animation, shaders, post-processing, performance), read the matching `threejs-*` skill. For shots built from still images, use `still-to-film`. If a scene misbehaves in a way the render log doesn't explain, use `webapp-testing` to open the page and inspect it.
+
+What may be copied from a channel and what must be recreated: see "Copy vs. recreate" in `references/from-references.md`.
 
 ## 4. Render
 
@@ -114,7 +119,7 @@ Look at every frame. Compare it against the style guide's look and critique chec
 - Empty or black frames, or an unloaded (pink or black) texture
 - Audio: draw the narration and the mix as stacked waveforms (`ffmpeg -i narration.wav -i mix.wav -filter_complex "[0]aresample=48000,showwavespic=s=1200x120:colors=cyan[a];[1]showwavespic=s=1200x120:colors=orange[b];[a][b]vstack" waves.png`). Check that no sound effect towers over speech, and that each effect lands on its cut.
 
-Fix the defects, re-render, and check again. Stop after 3 passes and report anything still wrong. If you can start a sub-agent, give it the frames and the style guide for an independent critique. It catches things the author misses.
+Fix the defects, re-render, and check again. Stop after 3 passes and report anything still wrong. When the video was made from references, also run the fidelity check in `from-references.md` Part B. If you can start a sub-agent, give it the frames and the style guide for an independent critique. It catches things the author misses.
 
 ## 6. Deliver
 

@@ -1,14 +1,20 @@
 #!/usr/bin/env sh
-# Installs video-style-studio for the current user in Claude Code and Google Antigravity.
+# Installs every skill in this repo for the current user in Claude Code and Google Antigravity.
 # Run from the cloned repo:  sh install.sh
 set -e
-src="$(cd "$(dirname "$0")" && pwd)/skills/video-style-studio"
+skills="$(cd "$(dirname "$0")" && pwd)/skills"
 for dir in "$HOME/.claude/skills" "$HOME/.gemini/config/skills"; do
-  dest="$dir/video-style-studio"
-  if [ -L "$dest" ]; then echo "Skipped $dest (it is a link you made; update its target instead)"; continue; fi
-  rm -rf "$dest"
   mkdir -p "$dir"
-  cp -R "$src" "$dest"
-  echo "Installed -> $dest"
+  count=0
+  for src in "$skills"/*/; do
+    name="$(basename "$src")"
+    dest="$dir/$name"
+    if [ -L "$dest" ]; then echo "Skipped $dest (it is a link you made; update its target instead)"; continue; fi
+    rm -rf "$dest"
+    cp -R "$src" "$dest"
+    rm -rf "$dest/scripts/node_modules" # machine-specific; the skill reinstalls it on first use
+    count=$((count + 1))
+  done
+  echo "Installed $count skills -> $dir"
 done
-echo "Done. Restart Claude Code / Antigravity. Needs Node 18+ and FFmpeg; the skill installs Playwright itself on first use."
+echo "Done. Restart Claude Code / Antigravity. Needs Node 18+ and FFmpeg; Python 3.10+ for reference videos."

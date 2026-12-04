@@ -1,8 +1,11 @@
 # Video Style Studio
 
-An agent skill for **Claude Code** and **Google Antigravity**. Give it a story and a style ("make this in the Fern style"), and it builds the video in code with Three.js, renders a frame-perfect MP4, checks its own frames for mistakes and hands you the file.
+Agent skills for **Claude Code** and **Google Antigravity**. Give it 2–3 reference videos and your story, and it makes a new video that looks, moves and sounds like the references:
+- It breaks the references down shot by shot: characters, lighting, camera, pacing, captions, music and sound effects.
+- It builds your story in code with Three.js and adds voiceover, music and sound effects.
+- It renders a frame-perfect MP4, then checks the result against the references.
 
-There is no Blender, no GPU render farm and, for six of the seven styles, nothing to pay for.
+You can also just name a style ("make this in the Fern style"). There is no Blender, no GPU render farm, and no paid API needed for the core pipeline.
 
 [![render test](https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg)](https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml)
 
@@ -19,6 +22,8 @@ Story: In 1999, a $125 million NASA orbiter was lost because one team used metri
 ## Install
 
 **Requirements:** [Node.js 18+](https://nodejs.org) and [FFmpeg](https://ffmpeg.org/download.html) on your PATH (Windows: `winget install Gyan.FFmpeg`, macOS: `brew install ffmpeg`). The skill installs Playwright and Chromium on its first run.
+
+**For reference videos:** Python 3.10+. The bundled `watch` and `rea-video` skills set themselves up on first use. `rea-video` installs a Python package of a few hundred MB plus about 150 MB of models. No API key is needed. A free Gemini key makes `watch` faster on long videos.
 
 **Optional, for free voiceover:** `pip install edge-tts`. This uses Microsoft's online voices and needs an internet connection. Without it you get captions-only videos.
 
@@ -40,15 +45,15 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 sh install.sh
 ```
 
-This copies the skill to `~/.claude/skills/` and `~/.gemini/config/skills/`. To update, run `git pull` and the installer again.
+This copies all 19 skills to `~/.claude/skills/` and `~/.gemini/config/skills/`. To update, run `git pull` and the installer again.
 
 ### Just one project
 
-Copy `skills/video-style-studio/` into `.claude/skills/` (Claude Code) or `.agents/skills/` (Antigravity) inside that project.
+Copy every folder in `skills/` into `.claude/skills/` (Claude Code) or `.agents/skills/` (Antigravity) inside that project.
 
 ## Use
 
-Name a style and give a story. The skill triggers by itself, or you can call it with `/video-style-studio`. It always makes a **10–20 s demo first**. Approve that, then ask for the full length.
+Give reference videos and a story (below), or name a style and give a story. The skill triggers by itself, or you can call it with `/video-style-studio`. It always makes a **10–20 s demo first**. Approve that, then ask for the full length.
 
 | Style | Say any of | Format |
 |---|---|---|
@@ -62,15 +67,22 @@ Name a style and give a story. The skill triggers by itself, or you can call it 
 
 The bundled guides are starting points written from general knowledge, not frame-by-frame analysis. For a close match, teach the skill the real style (next section).
 
-### Teach it a new style
-
-Download 2–5 typical videos from the channel, then:
+### Make a video from reference videos
 
 ```
-Learn the style of these videos as "my-channel": C:\clips\a.mp4 C:\clips\b.mp4
+/video-style-studio
+References: C:\clips\a.mp4 C:\clips\b.mp4 https://youtu.be/...
+Style name: my-channel
+Story: A lighthouse keeper finds a message in a bottle that was written by her future self.
 ```
 
-The skill pulls frames, measures cut pacing, builds a contact sheet and writes a style guide to `~/.video-style-studio/styles/my-channel.md`. From then on, "make this in my-channel style" works. Learned styles live outside the skill folder, so updates never erase them.
+1. **Watch:** `watch` reads each reference: transcript, story structure, hook, characters and narration pace.
+2. **Break down:** `rea-video` takes each one apart shot by shot. That covers how each shot was made, every cut by frame number, camera, lighting, grade, characters, caption styles, voice type, music BPM and key, and when each sound effect fires.
+3. **Profile:** the breakdowns merge into one style profile at `~/.video-style-studio/styles/my-channel.md`. From then on, "make this in my-channel style" works with any story. Learned styles live outside the skill folder, so updates never erase them.
+4. **Make:** your story is rewritten into the references' structure, planned with `shot-director`, built with the `threejs-*` skills, voiced, scored and rendered.
+5. **Compare:** `rea-video` breaks down the new video too and compares it with the references (shot length, transitions, palette, captions, BPM, sound effects). The biggest gaps get fixed.
+
+Leave out the story to only save the style.
 
 ## How it works
 
@@ -87,9 +99,26 @@ The skill pulls frames, measures cut pacing, builds a contact sheet and writes a
 
 Output goes to `video/<project>/` in your current folder.
 
-## Be a good creator
+## Included skills
 
-Visual styles aren't owned, but channels' logos, characters, intros and names are. The skill makes original characters, never copies channel branding, credits every asset it downloads, and keeps reference footage on your machine. Don't upload a video that passes itself off as someone else's channel.
+| Skill | What it does here | From |
+|---|---|---|
+| `video-style-studio` | The pipeline: styles, shot list, voiceover, music and sound effects, render, critique | this repo |
+| `watch` | Downloads and watches reference videos: frames plus transcript | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) |
+| `rea-video` | Shot-by-shot reverse engineering of a video, and how to remake it | [JuneYaooo/rea-video](https://github.com/JuneYaooo/rea-video) |
+| `shot-director`, `still-to-film` | Camera language and shot planning; turning stills into moving shots | [AustinZ21/cinematic-skills](https://github.com/AustinZ21/cinematic-skills) |
+| `webapp-testing` | Opening and debugging scene pages in a real browser | [anthropics/skills](https://github.com/anthropics/skills) |
+| `threejs-*` (13) | Three.js know-how: lighting, materials, loaders, animation, shaders, post-processing… | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) |
+
+The bundled skills are copied unchanged, at the versions listed in [THIRD_PARTY.md](THIRD_PARTY.md). To pull newer versions, update the commit pins in `scripts/sync-upstream.sh` and run `sh scripts/sync-upstream.sh`.
+
+## Copy vs. recreate
+
+The references show *how* to make the video. The new video is made from scratch:
+- **Matched closely:** look, lighting, camera, pacing, editing, captions and sound design.
+- **Characters:** rebuilt faithfully when the references are your own videos. Otherwise they're new characters in the same design language.
+- **Audio:** the references' actual music, sound effects and voices are reused only if you own them. Otherwise they're recreated.
+- **Never copied:** channel names, logos and intros.
 
 ## Test the renderer
 
@@ -112,4 +141,4 @@ node ../../skills/video-style-studio/scripts/render_video.mjs index.html demo.mp
 
 ## License
 
-MIT
+This repo's own code is MIT. Each bundled skill keeps its own licence (MIT or Apache-2.0), listed in [THIRD_PARTY.md](THIRD_PARTY.md).
