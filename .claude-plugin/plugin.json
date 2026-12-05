@@ -1,7 +1,7 @@
 {
   "name": "video-style-studio",
-  "version": "3.0.0",
-  "description": "Give 2-3 reference videos and a story: reverse-engineers the references shot by shot (characters, lighting, camera, pacing, captions, music, sfx) and builds the new story in that style with Three.js, voiceover, music and sound effects. Bundles watch, rea-video, shot-director, still-to-film, webapp-testing and 13 threejs skills.",
+  "version": "3.1.0",
+  "description": "Give 2-3 reference videos and a story: reverse-engineers the references shot by shot (characters, lighting, camera, pacing, captions, music, sfx) and builds the new story in that style with Three.js, voiceover, music and sound effects. Bundles watch, rea-video, reverse-video, shot-director, still-to-film, webapp-testing and 13 threejs skills.",
   "author": {
     "name": "zakaur-rahman"
   },

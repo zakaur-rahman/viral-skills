@@ -1,8 +1,9 @@
 // Free voiceover with exact shot and word timing: one narration line per shot -> narration.wav + timings.json
 // (each shot has from/to/text and words: [{ w, from, to }] for word-by-word captions).
-// Usage: node narrate.mjs <lines.txt> <out-dir> [voice=en-US-GuyNeural] [rate=+0%] [gap-seconds=0.3] [--max-pause=0.3]
+// Usage: node narrate.mjs <lines.txt> <out-dir> [voice=en-US-GuyNeural] [rate=+0%] [gap-seconds=0.3] [--max-pause=0.3] [--talk=95]
 // --max-pause: longest pause allowed between words inside a line (the voice pauses ~0.6 s after each full stop);
 //   0.12-0.18 for continuous, fast narration (Shorts explainers).
+// --talk: the style's measured talking % (time with speech); it warns when the narration falls short.
 // lines.txt: one shot's narration per line; an empty line = a silent shot (length taken from gap * 4).
 // Needs edge-tts (pip install edge-tts) and an internet connection (Microsoft's online voices).
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const cli = process.argv.slice(2);
-const maxPause = Number(cli.find((a) => a.startsWith('--max-pause='))?.slice(12) ?? 0.3);
+const flag = (n) => cli.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+const maxPause = Number(flag('max-pause') ?? 0.3);
 const [linesFile, outDir, voice = 'en-US-GuyNeural', rate = '+0%', gapArg = '0.3'] = cli.filter((a) => !a.startsWith('--'));
 if (!linesFile || !outDir) {
   console.error('Usage: node narrate.mjs <lines.txt> <out-dir> [voice] [rate] [gap-seconds]');
@@ -121,3 +123,20 @@ if (Math.abs(total - t) > 0.1) {
 }
 await writeFile(path.resolve(outDir, 'timings.json'), JSON.stringify({ total: +total.toFixed(3), shots }, null, 2));
 console.log(`narration.wav ${total.toFixed(2)} s, ${shots.length} shots -> ${path.resolve(outDir, 'timings.json')}`);
+
+// Pace report, measured the way reverse-video measures a reference (speech = words joined across gaps under 0.3 s),
+// so it can be checked against the style profile before anything is rendered.
+const all = shots.flatMap((s, i) => s.words.map((w) => ({ ...w, line: i + 1 })));
+if (all.length > 1) {
+  let talk = 0, start = all[0].from, end = all[0].to, longest = { gap: 0 };
+  for (const [k, w] of all.slice(1).entries()) {
+    const gap = w.from - all[k].to;
+    if (gap > longest.gap) longest = { gap, line: w.line, after: all[k].w };
+    if (gap < 0.3) end = Math.max(end, w.to); else { talk += end - start; start = w.from; end = w.to; }
+  }
+  talk += end - start;
+  const pct = (talk / total) * 100;
+  console.log(`pace: ${pct.toFixed(1)}% talking, ${Math.round(all.length / (talk / 60))} wpm while talking, ${Math.round(all.length / (total / 60))} wpm overall, longest pause ${longest.gap.toFixed(2)} s (line ${longest.line}, after "${longest.after}")`);
+  const target = Number(flag('talk'));
+  if (target && pct < target) console.warn(`WARNING: ${pct.toFixed(1)}% talking is under the style's ${target}%: lower the gap or --max-pause (never slow the voice).`);
+}

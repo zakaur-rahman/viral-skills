@@ -13,6 +13,7 @@ This workflow uses the other skills bundled in this repository. Each one is a si
 |---|---|
 | `watch` | Downloading URLs, transcripts, quick "what happens in this video" understanding |
 | `rea-video` | Shot-by-shot breakdown: how each shot was made, cuts, camera, lighting, grade, characters, captions, music, sound effects, and remake notes |
+| `reverse-video` | Hard numbers, measured the same way for theirs and ours: cuts, talking %, pauses, wpm, caption timing and size, palette, loudness, named sound effects; `compare.py` splits style (STEADY) from topic (VARIES) |
 | `shot-director` | Planning the new shots in real camera language |
 | `threejs-*` | Building the scene: lighting, materials, loaders, animation, shaders, post-processing |
 | `still-to-film` | Shots that are moving photos or stills (depth parallax, push-ins on a still) |
@@ -68,6 +69,21 @@ Then read the breakdown pack in this order, and stop as soon as you have what yo
 
 The automatic sound-effect detection is an estimate. It can mislabel a sound or miss one, so check it against `audio.png` and the cut times.
 
+### A3b. Measure them (reverse-video, recommended)
+
+`reverse-video` turns what rea-video describes into numbers, and Part B measures our video with the same tool, so the two can be compared row by row. It needs its own Python venv and downloads about 3 GB of models on first use (Whisper, Demucs, AST, CLAP), so **ask the user once before setting it up** (its SKILL.md, "Setup"; `doctor.py` lists what is missing). If they decline, skip this step: rea-video and `narrate.mjs`'s pace report still cover the basics.
+
+For each reference, then across all of them:
+
+```
+$PY -I <reverse-video>/scripts/fetch.py <video or url> <user-dir>/refs/<slug>/measure/<n>
+$PY -I <reverse-video>/scripts/measure.py <user-dir>/refs/<slug>/measure/<n>
+$PY -I <reverse-video>/scripts/listen.py <user-dir>/refs/<slug>/measure/<n>
+$PY -I <reverse-video>/scripts/compare.py <user-dir>/refs/<slug>/measure/* --out <user-dir>/refs/<slug>/measure/compare.md
+```
+
+Read each `summary.md`, then `compare.md`. **STEADY rows are the style** and become targets in the profile: talking %, wpm while talking, longest pause, cuts per minute, shot length, caption words, hold, size and position, brightness, saturation, loudness. **VARIES rows are the topic**: don't make them rules.
+
 ### A4. Merge into one profile
 
 Copy `<skill-dir>/references/styles/_template.md` to `<user-dir>/styles/<slug>.md` and fill every section with what **holds across the references**. Where they differ, give the range or the most common choice. Everything has to be buildable:
@@ -81,11 +97,16 @@ Copy `<skill-dir>/references/styles/_template.md` to `<user-dir>/styles/<slug>.m
   - music: genre, BPM, mood, and where it gets louder or quieter
   - a sound-effect map: which event triggers which sound, for example "whoosh on every cut" or "pop on each caption word"
 - **Hook & structure:** what the first 3 seconds do, and how a video is built from start to end
+- **Targets:** the STEADY numbers from A3b, each with its range across the references (for example `talking 97–99%`, `longest pause ≤ 0.35 s`, `caption height 9–11% of width`). Pass the talking % to `narrate.mjs --talk=`.
 - **Three.js recipe** and **critique checklist**, written for this style
 
 Make a contact sheet for the profile (`ffmpeg -loglevel error -y -i <best ref> -vf "fps=1/2,scale=480:-1,tile=4x4" -frames:v 1 <user-dir>/contact-sheets/<slug>.png`). At the top of the profile, add `refs: <user-dir>/refs/<slug>/` so Part B can open the breakdowns.
 
-Show the user a 5–8 line summary of the profile, then continue.
+Show the user a 5–8 line summary of the profile, then continue. **Say plainly what the toolkit can't match**: for example, cartoon cutout characters against a channel of photoreal 3D people, or skin without hair and pores. A video can match every number and still not look like the references.
+
+**Two piles.** Sort the profile into what to keep and what should be the user's own, and show both before building:
+- **Keep (what makes the videos work):** pace, talking %, story shape, hook pattern, caption timing and design, a camera that keeps moving, the mix and loudness.
+- **Theirs to replace (what makes the videos theirs):** recurring characters and mascots, the channel's name, logos and text, music, voice. Ask the user for their own (characters, colours, fonts, music mood, voice), or offer three suggestions unlike the channel's. See "Copy vs. recreate" below.
 
 ## Part B: make the new video
 
@@ -95,15 +116,11 @@ Follow SKILL.md steps 2–6 with this profile as the style guide, plus these add
 - **Shot list:** write it with `shot-director`. Each shot gets its move, framing and intent, and shot lengths follow the reference rhythm. When a shot plays the same role as a reference shot (hook, reveal, punchline), match that shot's framing and its timing to the nearest frame.
 - **Building:** use the `threejs-*` skills for anything beyond the template. Rebuild the cast from the profile. For photo-based shots, use `still-to-film`.
 - **Sound:** follow the profile's sound-effect map in `cues.json`, pick the closest bed and BPM, and use the matching edge-tts voice at the measured pace.
-- **Fidelity check:** after the critique loop, run `rea-video decompose` on your own `demo.mp4` and compare it with the references on:
-  - average shot length
-  - transition types
-  - palette
-  - caption style
-  - BPM
-  - sound-effect density
+- **Fidelity check:** after the critique loop, measure your own `demo.mp4` exactly as the references were measured (with sound: measure the final MP4 that has the mix, never a silent render), in a new folder for each render:
+  - with reverse-video: `fetch.py`, `measure.py` and `listen.py` on the video, then `compare.py` with the reference folders. Every row of ours outside the references' range is a gap.
+  - without it: `rea-video decompose` on the video, compared on average shot length, transition types, palette, caption style, BPM and sound-effect density.
 
-  Fix the biggest gap first. Report the comparison to the user as a short table.
+  Fix the biggest gap first, one per round (SKILL.md step 5). Report the comparison to the user as a short table: theirs (range), ours, and whether it's inside.
 
 ## Copy vs. recreate
 

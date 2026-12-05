@@ -185,6 +185,27 @@ def material(name, color, roughness=0.5, metallic=0.0, **inputs):
         if label in b.inputs: b.inputs[label].default_value = v
     return m
 
+def organic(m, scale=30.0, bump=0.35, vary=0.18, detail=8.0, world=False):
+    """Wet organic surface for a material: noise bump (pores, folds) and blotchy colour variation.
+    scale is in cycles per metre, so set it from the object's real size. world=True for static, stretched objects
+    (scaled cubes): object space would stretch the pattern with the scale; moving objects keep object space."""
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeNewGeometry' if world else 'ShaderNodeTexCoord'); co = tc.outputs['Position' if world else 'Object']
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = scale; nz.inputs['Detail'].default_value = detail
+    vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = scale * 2.5
+    nt.links.new(co, nz.inputs['Vector']); nt.links.new(co, vo.inputs['Vector'])
+    # height = noise + 0.3 * cells: soft folds with a hint of cellular pores (more cells reads as hammered metal)
+    mixh = nt.nodes.new('ShaderNodeMath'); mixh.operation = 'MULTIPLY_ADD'; mixh.inputs[1].default_value = 0.3
+    nt.links.new(vo.outputs['Distance'], mixh.inputs[0]); nt.links.new(nz.outputs['Fac'], mixh.inputs[2])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 1.0 / scale
+    nt.links.new(mixh.outputs['Value'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    if vary:
+        base = tuple(b.inputs['Base Color'].default_value)
+        ramp = nt.nodes.new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements
+        e[0].color = (*(c * (1 - vary) for c in base[:3]), 1); e[1].color = (*(min(1, c * (1 + vary)) for c in base[:3]), 1)
+        nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    return m
+
 def plane(size=10, location=(0, 0, 0), material=None):
     bpy.ops.mesh.primitive_plane_add(size=size, location=location); o = bpy.context.object
     if material: o.data.materials.append(material)

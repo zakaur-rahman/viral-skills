@@ -41,11 +41,12 @@ Create `video/<project-slug>/` in the current workspace. Write `shots.md` with o
 Write the narration into `video/<slug>/narration.txt`, **one line per shot**. An empty line makes a short silent shot. Then:
 
 ```
-node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3] [--max-pause=0.3]
+node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3] [--max-pause=0.3] [--talk=95]
 ```
 
 This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text, words: [{ w, from, to }] }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. `words` holds the exact time of every spoken word, for word-by-word captions. The trailing silence edge-tts adds is trimmed, so pacing is tight. Render for `total` seconds, plus a short hold at the end if the last shot needs to land.
 
+- It prints a **pace report**: talking % (time with speech), words per minute while talking, and the longest pause and where it is. Pass the style profile's measured talking % as `--talk=` and it warns when the narration falls short. Fix that with a lower `gap` or `--max-pause` before rendering anything.
 - Each spoken line is cached in `video/<slug>/.tts-cache/`. After a network error, or after editing one line, a rerun only fetches what changed. Failed requests are retried with pauses.
 - The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
 - Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
@@ -138,6 +139,8 @@ Use the resolution from the style guide: 1080×1920 for shorts, 1920×1080 for l
 node <skill-dir>/scripts/render_video.mjs video/<slug>/index.html video/<slug>/stills --frames=2,8.5,12,30 --size=540x960
 ```
 
+Add `--workers=3` to a full render to draw frames in several browser tabs at once (measured: 1.4× faster with 4 workers on a GTX 1650, where the GPU is the limit; the gain depends on the GPU). It needs the scene contract's pure-function-of-time rule, like stills do.
+
 This writes `still_000.png`, `still_001.png`, ... in time order, plus `sheet.png` with all of them. Pick times that land on the beats you changed (a word, a camera move, a reaction), and look at `sheet.png`. Render the full video once the stills are right.
 
 ## 5. Critique loop (mandatory)
@@ -157,7 +160,26 @@ Look at every frame. Compare it against the style guide's look and critique chec
 - Empty or black frames, or an unloaded (pink or black) texture
 - Audio: draw the narration and the mix as stacked waveforms (`ffmpeg -i narration.wav -i mix.wav -filter_complex "[0]aresample=48000,showwavespic=s=1200x120:colors=cyan[a];[1]showwavespic=s=1200x120:colors=orange[b];[a][b]vstack" waves.png`). Check that no sound effect towers over speech, and that each effect lands on its cut.
 
-Fix the defects, re-render, and check again. Stop after 3 passes and report anything still wrong. When the video was made from references, also run the fidelity check in `from-references.md` Part B. If you can start a sub-agent, give it the frames and the style guide for an independent critique. It catches things the author misses.
+**With references, look at ours beside theirs**, at the same beat (the hook, a reveal, the payoff), at full size:
+
+```
+node <skill-dir>/scripts/side.mjs video/<slug>/side.png video/<slug>/demo.mp4@2.0 <ref.mp4>@1.5 video/<slug>/demo.mp4@20 <ref.mp4>@24
+```
+
+Most big gaps are found by eye this way (caption size, how wet the surfaces are, how close the camera is), not by a number.
+
+**One gap per round.** Each round: name the single biggest gap (what a viewer would notice first), fix only that, re-render stills, and check the fix moved what it was meant to and nothing else. Undo a fix that didn't help instead of stacking another on it. Log each round in `video/<slug>/REVISIONS.md`:
+
+```markdown
+## Round 3: captions half the reference's size
+- Gap: theirs ~10% of frame width per line height, ours 6% (side.png row 1)
+- Fix: phrase preset size 0.064 -> 0.1, y 0.74 -> 0.78
+- Checked: side.png after; captions now match within ~10%
+```
+
+Every few rounds, score six counts out of 10: look, motion, pace, captions, sound, story. Write them as "Claude scored it" (they are judgements, and they drift upward). Next to them, list the measured numbers (talking %, wpm, longest pause, shot length) so the scores stay honest.
+
+Stop after 3 rounds by default, or keep going for as long as the user asked. Report anything still wrong. When the video was made from references, also run the fidelity check in `from-references.md` Part B. If you can start a sub-agent, give it the frames and the style guide for an independent critique. It catches things the author misses.
 
 ## 6. Deliver
 

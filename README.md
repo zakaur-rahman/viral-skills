@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml"><img src="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg" alt="render test"></a>
-  <img src="https://img.shields.io/badge/version-3.0.0-7c3aed" alt="version 3.0.0">
+  <img src="https://img.shields.io/badge/version-3.1.0-7c3aed" alt="version 3.1.0">
   <img src="https://img.shields.io/badge/Claude%20Code-skill-d97757" alt="Claude Code skill">
   <img src="https://img.shields.io/badge/Google%20Antigravity-skill-4285f4" alt="Google Antigravity skill">
   <img src="https://img.shields.io/badge/license-MIT-16a34a" alt="MIT license">
@@ -149,6 +149,7 @@ This copies all 19 skills to `~/.claude/skills/` and `~/.gemini/config/skills/`.
 <br>
 
 - **Reference videos:** Python 3.10+. The bundled `watch` and `rea-video` skills set themselves up on first use: a few hundred MB, plus about 150 MB of models. No API key is needed.
+- **Measuring (optional, recommended):** the bundled `reverse-video` skill measures references and our own renders the same way. It uses its own Python venv and about 3 GB of local models; you're asked before it's set up.
 - **YouTube links:** install [Deno](https://deno.com) once (`winget install DenoLand.Deno` / `brew install deno`). The downloader needs it to fetch YouTube videos reliably.
 - **Voiceover:** `pip install edge-tts`. This uses free Microsoft voices and needs internet. Without it you get captions-only videos.
 - **One project only:** copy every folder in `skills/` into `.claude/skills/` (Claude Code) or `.agents/skills/` (Antigravity) inside that project.
@@ -253,6 +254,7 @@ The bundled guides are starting points written from general knowledge. A profile
 | `video-style-studio` | The pipeline: styles, script, voice, sound, scene toolkit, render, critique | this repo |
 | `watch` | Downloads and watches reference videos: frames plus transcript | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) |
 | `rea-video` | Shot-by-shot reverse engineering, and how to remake it | [JuneYaooo/rea-video](https://github.com/JuneYaooo/rea-video) |
+| `reverse-video` | Hard numbers for theirs and ours: cuts, talking %, pauses, caption timing, palette, loudness, named sound effects | [kelano86/reverse-video](https://github.com/kelano86/reverse-video) |
 | `shot-director` · `still-to-film` | Camera language and shot planning; stills into moving shots | [AustinZ21/cinematic-skills](https://github.com/AustinZ21/cinematic-skills) |
 | `webapp-testing` | Debugging scene pages in a real browser | [anthropics/skills](https://github.com/anthropics/skills) |
 | `threejs-*` (13) | Three.js know-how: lighting, materials, loaders, animation, shaders, post-processing | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) |
