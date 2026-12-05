@@ -1,0 +1,1054 @@
+{
+  "total": 57.922,
+  "shots": [
+    {
+      "from": 0,
+      "to": 3.988,
+      "text": "If you shake salt on a space station, you could clog the air for the entire crew.",
+      "words": [
+        {
+          "w": "If",
+          "from": 0.1,
+          "to": 0.265
+        },
+        {
+          "w": "you",
+          "from": 0.277,
+          "to": 0.336
+        },
+        {
+          "w": "shake",
+          "from": 0.348,
+          "to": 0.595
+        },
+        {
+          "w": "salt",
+          "from": 0.607,
+          "to": 0.866
+        },
+        {
+          "w": "on",
+          "from": 0.878,
+          "to": 0.949
+        },
+        {
+          "w": "a",
+          "from": 0.961,
+          "to": 1.008
+        },
+        {
+          "w": "space",
+          "from": 1.02,
+          "to": 1.35
+        },
+        {
+          "w": "station",
+          "from": 1.362,
+          "to": 1.786
+        },
+        {
+          "w": "you",
+          "from": 2.105,
+          "to": 2.14
+        },
+        {
+          "w": "could",
+          "from": 2.152,
+          "to": 2.258
+        },
+        {
+          "w": "clog",
+          "from": 2.27,
+          "to": 2.588
+        },
+        {
+          "w": "the",
+          "from": 2.6,
+          "to": 2.683
+        },
+        {
+          "w": "air",
+          "from": 2.694,
+          "to": 2.871
+        },
+        {
+          "w": "for",
+          "from": 2.883,
+          "to": 2.989
+        },
+        {
+          "w": "the",
+          "from": 3.001,
+          "to": 3.072
+        },
+        {
+          "w": "entire",
+          "from": 3.083,
+          "to": 3.555
+        },
+        {
+          "w": "crew",
+          "from": 3.567,
+          "to": 3.838
+        }
+      ]
+    },
+    {
+      "from": 3.988,
+      "to": 10.839,
+      "text": "Up here, mission control has one rule at every meal: nothing loose. No crumbs, no powder, no grains.",
+      "words": [
+        {
+          "w": "Up",
+          "from": 4.088,
+          "to": 4.288
+        },
+        {
+          "w": "here",
+          "from": 4.3,
+          "to": 4.513
+        },
+        {
+          "w": "mission",
+          "from": 4.807,
+          "to": 5.079
+        },
+        {
+          "w": "control",
+          "from": 5.09,
+          "to": 5.503
+        },
+        {
+          "w": "has",
+          "from": 5.515,
+          "to": 5.668
+        },
+        {
+          "w": "one",
+          "from": 5.68,
+          "to": 5.939
+        },
+        {
+          "w": "rule",
+          "from": 5.951,
+          "to": 6.199
+        },
+        {
+          "w": "at",
+          "from": 6.211,
+          "to": 6.293
+        },
+        {
+          "w": "every",
+          "from": 6.411,
+          "to": 6.612
+        },
+        {
+          "w": "meal",
+          "from": 6.623,
+          "to": 6.93
+        },
+        {
+          "w": "nothing",
+          "from": 7.307,
+          "to": 7.579
+        },
+        {
+          "w": "loose",
+          "from": 7.59,
+          "to": 8.015
+        },
+        {
+          "w": "No",
+          "from": 8.354,
+          "to": 8.59
+        },
+        {
+          "w": "crumbs",
+          "from": 8.602,
+          "to": 9.109
+        },
+        {
+          "w": "no",
+          "from": 9.25,
+          "to": 9.392
+        },
+        {
+          "w": "powder",
+          "from": 9.404,
+          "to": 9.781
+        },
+        {
+          "w": "no",
+          "from": 10.076,
+          "to": 10.194
+        },
+        {
+          "w": "grains",
+          "from": 10.205,
+          "to": 10.689
+        }
+      ]
+    },
+    {
+      "from": 10.839,
+      "to": 13.011,
+      "text": "But Juno brought a salt shaker from home.",
+      "words": [
+        {
+          "w": "But",
+          "from": 10.939,
+          "to": 11.092
+        },
+        {
+          "w": "Juno",
+          "from": 11.104,
+          "to": 11.434
+        },
+        {
+          "w": "brought",
+          "from": 11.446,
+          "to": 11.67
+        },
+        {
+          "w": "a",
+          "from": 11.682,
+          "to": 11.729
+        },
+        {
+          "w": "salt",
+          "from": 11.741,
+          "to": 12.059
+        },
+        {
+          "w": "shaker",
+          "from": 12.071,
+          "to": 12.425
+        },
+        {
+          "w": "from",
+          "from": 12.437,
+          "to": 12.566
+        },
+        {
+          "w": "home",
+          "from": 12.578,
+          "to": 12.861
+        }
+      ]
+    },
+    {
+      "from": 13.011,
+      "to": 15.192,
+      "text": "It's just salt. What's it going to do?",
+      "words": [
+        {
+          "w": "It's",
+          "from": 13.111,
+          "to": 13.323
+        },
+        {
+          "w": "just",
+          "from": 13.335,
+          "to": 13.535
+        },
+        {
+          "w": "salt",
+          "from": 13.547,
+          "to": 13.878
+        },
+        {
+          "w": "What's",
+          "from": 14.217,
+          "to": 14.417
+        },
+        {
+          "w": "it",
+          "from": 14.429,
+          "to": 14.488
+        },
+        {
+          "w": "going",
+          "from": 14.5,
+          "to": 14.677
+        },
+        {
+          "w": "to",
+          "from": 14.688,
+          "to": 14.736
+        },
+        {
+          "w": "do",
+          "from": 14.747,
+          "to": 15.042
+        }
+      ]
+    },
+    {
+      "from": 15.192,
+      "to": 17.423,
+      "text": "Pip has a very bad feeling about this.",
+      "words": [
+        {
+          "w": "Pip",
+          "from": 15.292,
+          "to": 15.54
+        },
+        {
+          "w": "has",
+          "from": 15.551,
+          "to": 15.705
+        },
+        {
+          "w": "a",
+          "from": 15.717,
+          "to": 15.764
+        },
+        {
+          "w": "very",
+          "from": 15.776,
+          "to": 16.117
+        },
+        {
+          "w": "bad",
+          "from": 16.129,
+          "to": 16.353
+        },
+        {
+          "w": "feeling",
+          "from": 16.365,
+          "to": 16.695
+        },
+        {
+          "w": "about",
+          "from": 16.707,
+          "to": 16.955
+        },
+        {
+          "w": "this",
+          "from": 16.967,
+          "to": 17.273
+        }
+      ]
+    },
+    {
+      "from": 17.423,
+      "to": 20.559,
+      "text": "One shake, and the grains don't fall. They float.",
+      "words": [
+        {
+          "w": "One",
+          "from": 17.523,
+          "to": 17.759
+        },
+        {
+          "w": "shake",
+          "from": 17.771,
+          "to": 18.113
+        },
+        {
+          "w": "and",
+          "from": 18.407,
+          "to": 18.455
+        },
+        {
+          "w": "the",
+          "from": 18.466,
+          "to": 18.537
+        },
+        {
+          "w": "grains",
+          "from": 18.549,
+          "to": 18.903
+        },
+        {
+          "w": "don't",
+          "from": 18.915,
+          "to": 19.115
+        },
+        {
+          "w": "fall",
+          "from": 19.127,
+          "to": 19.457
+        },
+        {
+          "w": "They",
+          "from": 19.796,
+          "to": 19.973
+        },
+        {
+          "w": "float",
+          "from": 19.985,
+          "to": 20.409
+        }
+      ]
+    },
+    {
+      "from": 20.559,
+      "to": 23.403,
+      "text": "They drift into the air vents, and the filter clogs.",
+      "words": [
+        {
+          "w": "They",
+          "from": 20.659,
+          "to": 20.836
+        },
+        {
+          "w": "drift",
+          "from": 20.848,
+          "to": 21.142
+        },
+        {
+          "w": "into",
+          "from": 21.154,
+          "to": 21.296
+        },
+        {
+          "w": "the",
+          "from": 21.308,
+          "to": 21.39
+        },
+        {
+          "w": "air",
+          "from": 21.402,
+          "to": 21.602
+        },
+        {
+          "w": "vents",
+          "from": 21.614,
+          "to": 22.003
+        },
+        {
+          "w": "and",
+          "from": 22.204,
+          "to": 22.298
+        },
+        {
+          "w": "the",
+          "from": 22.31,
+          "to": 22.381
+        },
+        {
+          "w": "filter",
+          "from": 22.393,
+          "to": 22.746
+        },
+        {
+          "w": "clogs",
+          "from": 22.758,
+          "to": 23.253
+        }
+      ]
+    },
+    {
+      "from": 23.403,
+      "to": 26.719,
+      "text": "Alarms go off across the whole station, and everyone wakes up.",
+      "words": [
+        {
+          "w": "Alarms",
+          "from": 23.503,
+          "to": 23.928
+        },
+        {
+          "w": "go",
+          "from": 23.939,
+          "to": 24.104
+        },
+        {
+          "w": "off",
+          "from": 24.116,
+          "to": 24.258
+        },
+        {
+          "w": "across",
+          "from": 24.27,
+          "to": 24.576
+        },
+        {
+          "w": "the",
+          "from": 24.588,
+          "to": 24.67
+        },
+        {
+          "w": "whole",
+          "from": 24.682,
+          "to": 24.906
+        },
+        {
+          "w": "station",
+          "from": 24.918,
+          "to": 25.378
+        },
+        {
+          "w": "and",
+          "from": 25.696,
+          "to": 25.779
+        },
+        {
+          "w": "everyone",
+          "from": 25.791,
+          "to": 26.133
+        },
+        {
+          "w": "wakes",
+          "from": 26.145,
+          "to": 26.357
+        },
+        {
+          "w": "up",
+          "from": 26.369,
+          "to": 26.569
+        }
+      ]
+    },
+    {
+      "from": 26.719,
+      "to": 28.478,
+      "text": "Then one grain finds Pip's eye.",
+      "words": [
+        {
+          "w": "Then",
+          "from": 26.819,
+          "to": 27.031
+        },
+        {
+          "w": "one",
+          "from": 27.043,
+          "to": 27.185
+        },
+        {
+          "w": "grain",
+          "from": 27.196,
+          "to": 27.491
+        },
+        {
+          "w": "finds",
+          "from": 27.503,
+          "to": 27.845
+        },
+        {
+          "w": "Pip's",
+          "from": 27.857,
+          "to": 28.14
+        },
+        {
+          "w": "eye",
+          "from": 28.152,
+          "to": 28.328
+        }
+      ]
+    },
+    {
+      "from": 28.478,
+      "to": 31.19,
+      "text": "Mission control calls. They are not impressed.",
+      "words": [
+        {
+          "w": "Mission",
+          "from": 28.578,
+          "to": 28.944
+        },
+        {
+          "w": "control",
+          "from": 28.955,
+          "to": 29.309
+        },
+        {
+          "w": "calls",
+          "from": 29.321,
+          "to": 29.71
+        },
+        {
+          "w": "They",
+          "from": 30.049,
+          "to": 30.191
+        },
+        {
+          "w": "are",
+          "from": 30.203,
+          "to": 30.285
+        },
+        {
+          "w": "not",
+          "from": 30.297,
+          "to": 30.497
+        },
+        {
+          "w": "impressed",
+          "from": 30.509,
+          "to": 31.04
+        }
+      ]
+    },
+    {
+      "from": 31.19,
+      "to": 34.14,
+      "text": "This is exactly why NASA turned salt into a liquid.",
+      "words": [
+        {
+          "w": "This",
+          "from": 31.29,
+          "to": 31.538
+        },
+        {
+          "w": "is",
+          "from": 31.549,
+          "to": 31.644
+        },
+        {
+          "w": "exactly",
+          "from": 31.656,
+          "to": 32.163
+        },
+        {
+          "w": "why",
+          "from": 32.174,
+          "to": 32.328
+        },
+        {
+          "w": "NASA",
+          "from": 32.34,
+          "to": 32.74
+        },
+        {
+          "w": "turned",
+          "from": 32.752,
+          "to": 33.047
+        },
+        {
+          "w": "salt",
+          "from": 33.059,
+          "to": 33.377
+        },
+        {
+          "w": "into",
+          "from": 33.389,
+          "to": 33.542
+        },
+        {
+          "w": "a",
+          "from": 33.554,
+          "to": 33.625
+        },
+        {
+          "w": "liquid",
+          "from": 33.637,
+          "to": 33.99
+        }
+      ]
+    },
+    {
+      "from": 34.14,
+      "to": 39.06,
+      "text": "Salt is dissolved in water, and pepper is mixed into oil, both in little squeeze bottles.",
+      "words": [
+        {
+          "w": "Salt",
+          "from": 34.24,
+          "to": 34.617
+        },
+        {
+          "w": "is",
+          "from": 34.629,
+          "to": 34.7
+        },
+        {
+          "w": "dissolved",
+          "from": 34.712,
+          "to": 35.065
+        },
+        {
+          "w": "in",
+          "from": 35.077,
+          "to": 35.16
+        },
+        {
+          "w": "water",
+          "from": 35.172,
+          "to": 35.525
+        },
+        {
+          "w": "and",
+          "from": 35.785,
+          "to": 35.844
+        },
+        {
+          "w": "pepper",
+          "from": 35.856,
+          "to": 36.209
+        },
+        {
+          "w": "is",
+          "from": 36.221,
+          "to": 36.351
+        },
+        {
+          "w": "mixed",
+          "from": 36.363,
+          "to": 36.657
+        },
+        {
+          "w": "into",
+          "from": 36.669,
+          "to": 36.882
+        },
+        {
+          "w": "oil",
+          "from": 36.893,
+          "to": 37.282
+        },
+        {
+          "w": "both",
+          "from": 37.518,
+          "to": 37.754
+        },
+        {
+          "w": "in",
+          "from": 37.766,
+          "to": 37.884
+        },
+        {
+          "w": "little",
+          "from": 37.896,
+          "to": 38.096
+        },
+        {
+          "w": "squeeze",
+          "from": 38.108,
+          "to": 38.426
+        },
+        {
+          "w": "bottles",
+          "from": 38.438,
+          "to": 38.91
+        }
+      ]
+    },
+    {
+      "from": 39.06,
+      "to": 42.14,
+      "text": "One drop clings to your food, held there by surface tension.",
+      "words": [
+        {
+          "w": "One",
+          "from": 39.16,
+          "to": 39.372
+        },
+        {
+          "w": "drop",
+          "from": 39.384,
+          "to": 39.608
+        },
+        {
+          "w": "clings",
+          "from": 39.62,
+          "to": 39.891
+        },
+        {
+          "w": "to",
+          "from": 39.903,
+          "to": 39.962
+        },
+        {
+          "w": "your",
+          "from": 39.974,
+          "to": 40.068
+        },
+        {
+          "w": "food",
+          "from": 40.08,
+          "to": 40.422
+        },
+        {
+          "w": "held",
+          "from": 40.74,
+          "to": 40.905
+        },
+        {
+          "w": "there",
+          "from": 40.917,
+          "to": 41.059
+        },
+        {
+          "w": "by",
+          "from": 41.07,
+          "to": 41.2
+        },
+        {
+          "w": "surface",
+          "from": 41.212,
+          "to": 41.601
+        },
+        {
+          "w": "tension",
+          "from": 41.613,
+          "to": 41.99
+        }
+      ]
+    },
+    {
+      "from": 42.14,
+      "to": 47.033,
+      "text": "It's also why there's no bread up here. Bread makes crumbs, and crumbs float into everything.",
+      "words": [
+        {
+          "w": "It's",
+          "from": 42.24,
+          "to": 42.44
+        },
+        {
+          "w": "also",
+          "from": 42.452,
+          "to": 42.747
+        },
+        {
+          "w": "why",
+          "from": 42.759,
+          "to": 42.9
+        },
+        {
+          "w": "there's",
+          "from": 42.912,
+          "to": 43.148
+        },
+        {
+          "w": "no",
+          "from": 43.16,
+          "to": 43.36
+        },
+        {
+          "w": "bread",
+          "from": 43.372,
+          "to": 43.608
+        },
+        {
+          "w": "up",
+          "from": 43.62,
+          "to": 43.738
+        },
+        {
+          "w": "here",
+          "from": 43.749,
+          "to": 44.009
+        },
+        {
+          "w": "Bread",
+          "from": 44.348,
+          "to": 44.643
+        },
+        {
+          "w": "makes",
+          "from": 44.655,
+          "to": 44.867
+        },
+        {
+          "w": "crumbs",
+          "from": 44.879,
+          "to": 45.374
+        },
+        {
+          "w": "and",
+          "from": 45.539,
+          "to": 45.633
+        },
+        {
+          "w": "crumbs",
+          "from": 45.645,
+          "to": 45.975
+        },
+        {
+          "w": "float",
+          "from": 45.987,
+          "to": 46.258
+        },
+        {
+          "w": "into",
+          "from": 46.27,
+          "to": 46.412
+        },
+        {
+          "w": "everything",
+          "from": 46.424,
+          "to": 46.883
+        }
+      ]
+    },
+    {
+      "from": 47.033,
+      "to": 49.288,
+      "text": "So astronauts eat tortillas instead.",
+      "words": [
+        {
+          "w": "So",
+          "from": 47.133,
+          "to": 47.44
+        },
+        {
+          "w": "astronauts",
+          "from": 47.451,
+          "to": 47.982
+        },
+        {
+          "w": "eat",
+          "from": 48.006,
+          "to": 48.124
+        },
+        {
+          "w": "tortillas",
+          "from": 48.135,
+          "to": 48.642
+        },
+        {
+          "w": "instead",
+          "from": 48.654,
+          "to": 49.138
+        }
+      ]
+    },
+    {
+      "from": 49.288,
+      "to": 54.064,
+      "text": "Juno's punishment? Cleaning the entire air filter by hand, one grain at a time.",
+      "words": [
+        {
+          "w": "Juno's",
+          "from": 49.388,
+          "to": 49.813
+        },
+        {
+          "w": "punishment",
+          "from": 49.824,
+          "to": 50.284
+        },
+        {
+          "w": "Cleaning",
+          "from": 50.623,
+          "to": 51.001
+        },
+        {
+          "w": "the",
+          "from": 51.013,
+          "to": 51.071
+        },
+        {
+          "w": "entire",
+          "from": 51.083,
+          "to": 51.638
+        },
+        {
+          "w": "air",
+          "from": 51.649,
+          "to": 51.755
+        },
+        {
+          "w": "filter",
+          "from": 51.767,
+          "to": 52.109
+        },
+        {
+          "w": "by",
+          "from": 52.121,
+          "to": 52.263
+        },
+        {
+          "w": "hand",
+          "from": 52.274,
+          "to": 52.687
+        },
+        {
+          "w": "one",
+          "from": 52.97,
+          "to": 53.147
+        },
+        {
+          "w": "grain",
+          "from": 53.159,
+          "to": 53.418
+        },
+        {
+          "w": "at",
+          "from": 53.43,
+          "to": 53.501
+        },
+        {
+          "w": "a",
+          "from": 53.513,
+          "to": 53.56
+        },
+        {
+          "w": "time",
+          "from": 53.572,
+          "to": 53.914
+        }
+      ]
+    },
+    {
+      "from": 54.064,
+      "to": 57.922,
+      "text": "And somewhere in there, one grain is still floating free, with ambition.",
+      "words": [
+        {
+          "w": "And",
+          "from": 54.164,
+          "to": 54.341
+        },
+        {
+          "w": "somewhere",
+          "from": 54.353,
+          "to": 54.671
+        },
+        {
+          "w": "in",
+          "from": 54.683,
+          "to": 54.754
+        },
+        {
+          "w": "there",
+          "from": 54.765,
+          "to": 55.037
+        },
+        {
+          "w": "one",
+          "from": 55.355,
+          "to": 55.508
+        },
+        {
+          "w": "grain",
+          "from": 55.52,
+          "to": 55.839
+        },
+        {
+          "w": "is",
+          "from": 55.85,
+          "to": 55.945
+        },
+        {
+          "w": "still",
+          "from": 55.956,
+          "to": 56.18
+        },
+        {
+          "w": "floating",
+          "from": 56.192,
+          "to": 56.546
+        },
+        {
+          "w": "free",
+          "from": 56.558,
+          "to": 56.959
+        },
+        {
+          "w": "with",
+          "from": 57.206,
+          "to": 57.313
+        },
+        {
+          "w": "ambition",
+          "from": 57.324,
+          "to": 57.773
+        }
+      ]
+    }
+  ]
+}

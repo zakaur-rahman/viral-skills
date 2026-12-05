@@ -1,0 +1,126 @@
+{
+  "duration": 60,
+  "music": null,
+  "sfx": [
+    {
+      "at": 0.15,
+      "sound": "whoosh",
+      "volume": 0.5
+    },
+    {
+      "at": 4.04,
+      "sound": "ding",
+      "volume": 0.5
+    },
+    {
+      "at": 8.6,
+      "sound": "click",
+      "volume": 0.55
+    },
+    {
+      "at": 9.4,
+      "sound": "click",
+      "volume": 0.55
+    },
+    {
+      "at": 10.21,
+      "sound": "click",
+      "volume": 0.55
+    },
+    {
+      "at": 10.89,
+      "sound": "whoosh",
+      "volume": 0.5
+    },
+    {
+      "at": 11.45,
+      "sound": "pop",
+      "volume": 0.6
+    },
+    {
+      "at": 14.22,
+      "sound": "pop",
+      "volume": 0.55
+    },
+    {
+      "at": 16.13,
+      "sound": "impact",
+      "volume": 0.4
+    },
+    {
+      "at": 17.52,
+      "sound": "whoosh",
+      "volume": 0.55
+    },
+    {
+      "at": 19.98,
+      "sound": "ding",
+      "volume": 0.4
+    },
+    {
+      "at": 22.76,
+      "sound": "ding",
+      "volume": 0.55
+    },
+    {
+      "at": 23.4,
+      "sound": "impact",
+      "volume": 0.55
+    },
+    {
+      "at": 26.72,
+      "sound": "impact",
+      "volume": 0.5
+    },
+    {
+      "at": 30.05,
+      "sound": "impact",
+      "volume": 0.6
+    },
+    {
+      "at": 31.24,
+      "sound": "whoosh",
+      "volume": 0.55
+    },
+    {
+      "at": 34.24,
+      "sound": "ding",
+      "volume": 0.45
+    },
+    {
+      "at": 35.76,
+      "sound": "ding",
+      "volume": 0.45
+    },
+    {
+      "at": 39.62,
+      "sound": "pop",
+      "volume": 0.65
+    },
+    {
+      "at": 44.88,
+      "sound": "whoosh",
+      "volume": 0.55
+    },
+    {
+      "at": 47.08,
+      "sound": "ding",
+      "volume": 0.45
+    },
+    {
+      "at": 49.34,
+      "sound": "click",
+      "volume": 0.5
+    },
+    {
+      "at": 52.97,
+      "sound": "pop",
+      "volume": 0.55
+    },
+    {
+      "at": 57.32,
+      "sound": "ding",
+      "volume": 0.6
+    }
+  ]
+}

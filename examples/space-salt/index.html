@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!-- video-style-studio | style profile: ricks-clips (learned from 2 reference Shorts) | story: the salt shaker incident (60 s) -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #cap {
+    position: absolute; left: 0; right: 0; top: 66%; text-align: center; pointer-events: none;
+    font: 900 8.2vw/1 'Arial Black', 'Segoe UI Black', system-ui, sans-serif; color: #fff;
+    -webkit-text-stroke: 1.6vw #000; paint-order: stroke fill; text-shadow: 0 .8vw 0 rgba(0,0,0,.55);
+  }
+  #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45) 100%); }
+</style>
+<script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="vig"></div>
+<div id="alarm" style="position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center, transparent 50%, rgba(255,30,20,.55) 100%)"></div>
+<div id="cap"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ease, clamp01, lerp, lerp3, after, talk, shake, seeded, canvasTex, loadTimings, cameraRig, wordCaptions, particles } from './lib/core.js';
+import { createCharacter, drawCharacter, placeCharacter, pose } from './lib/cutout-character.js';
+
+// ---------- helpers ----------
+const rand = seeded(11);
+const W = innerWidth, H = innerHeight;
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...o });
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#05070d');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.01, 2000);
+
+// ---------- palette (from the learned profile: navy interiors, warm practicals, bright accent stripes) ----------
+const C = { panel: '#27314a', seam: '#141a29', rail: '#9aa6b8', stripe: '#ff8a2a', teal: '#2fd3c3', warm: '#ffd9a6' };
+
+// Panel texture: navy plates, dark seams, bolts, an orange accent band.
+const panelTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = C.panel; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${rand() * 0.03})`; g.fillRect(rand() * w, rand() * h, 40 + rand() * 120, 40 + rand() * 120); }
+  g.strokeStyle = C.seam; g.lineWidth = 8;
+  g.strokeRect(4, 4, w - 8, h - 8); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+  g.fillStyle = '#596580';
+  for (const [x, y] of [[24, 24], [w - 24, 24], [24, h - 24], [w - 24, h - 24], [w / 2 - 18, 24], [w / 2 + 18, h - 24]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  g.fillStyle = C.stripe; g.fillRect(0, h * 0.78, w, 22);
+  g.fillStyle = '#11151f'; g.fillRect(0, h * 0.78 + 22, w, 6);
+});
+panelTex.wrapS = panelTex.wrapT = THREE.RepeatWrapping;
+const panelMat = (rx, ry) => { const t = panelTex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return std('#ffffff', { map: t, roughness: 0.6, metalness: 0.25 }); };
+
+// ---------- interior: galley module ----------
+const room = new THREE.Group();
+scene.add(room);
+const wallShape = new THREE.Shape();
+wallShape.moveTo(-3, -2.5); wallShape.lineTo(3, -2.5); wallShape.lineTo(3, 2.5); wallShape.lineTo(-3, 2.5); wallShape.closePath();
+const hole = new THREE.Path(); hole.absarc(0.4, 0.55, 0.85, 0, Math.PI * 2, true); wallShape.holes.push(hole);
+const backMat = panelMat(0.5, 0.5);
+const back = new THREE.Mesh(new THREE.ShapeGeometry(wallShape), backMat);
+back.position.z = -2; room.add(back);
+const sideGeo = new THREE.PlaneGeometry(8, 5);
+for (const s of [-1, 1]) {
+  const m = new THREE.Mesh(sideGeo, panelMat(4, 2.5)); m.position.set(3 * s, 0, 2); m.rotation.y = -s * Math.PI / 2; room.add(m);
+}
+const capGeo = new THREE.PlaneGeometry(6, 8);
+const ceiling = new THREE.Mesh(capGeo, panelMat(3, 4)); ceiling.position.set(0, 2.5, 2); ceiling.rotation.x = Math.PI / 2; room.add(ceiling);
+const floor = new THREE.Mesh(capGeo, panelMat(3, 4)); floor.position.set(0, -2.5, 2); floor.rotation.x = -Math.PI / 2; room.add(floor);
+// Warm ceiling light strips (practicals) + handrails.
+const stripMat = new THREE.MeshBasicMaterial({ color: '#fff1d2' }); // emissive practicals: the only things meant to bloom
+for (const x of [-1.6, 1.6]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 7), stripMat); s.position.set(x, 2.47, 2); room.add(s); }
+const railMat = std(C.rail, { metalness: 0.9, roughness: 0.3 });
+for (const [y, x0, x1] of [[-0.95, -2.8, -0.6], [1.75, -2.6, 2.6]]) {
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, x1 - x0), railMat); r.rotation.z = Math.PI / 2; r.position.set((x0 + x1) / 2, y, -1.9); room.add(r);
+}
+// Window frame.
+const winFrame = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.08, 16, 64), std('#8f99a8', { metalness: 0.7, roughness: 0.45 }));
+winFrame.position.set(0.4, 0.55, -1.98); room.add(winFrame);
+for (let i = 0; i < 8; i++) {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), railMat);
+  b.position.set(0.4 + Math.cos(i * Math.PI / 4) * 0.98, 0.55 + Math.sin(i * Math.PI / 4) * 0.98, -1.95); room.add(b);
+}
+// Galley table with food packets.
+const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.7), std('#3a4560', { metalness: 0.4 }));
+table.position.set(-1.9, -1.15, -1.62); room.add(table);
+const packetCols = ['#e94f37', '#f6c142', '#3fa7d6', '#7ac74f', '#f08a5d'];
+for (let i = 0; i < 6; i++) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.3), std(packetCols[i % 5], { roughness: 0.4 }));
+  p.position.set(-2.55 + i * 0.26, -1.08, -1.55 + (i % 2) * 0.12); p.rotation.y = (rand() - 0.5) * 0.4; room.add(p);
+}
+// Air vent with warning lamp.
+const vent = new THREE.Group(); vent.position.set(1.95, -1.25, -1.97); room.add(vent);
+vent.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.66, 0.06), std('#1b2130', { metalness: 0.6 })));
+for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.035, 0.05), std('#8792a6', { metalness: 0.9, roughness: 0.3 })); s.position.set(0, -0.25 + i * 0.1, 0.04); s.rotation.x = -0.5; vent.add(s); }
+const lampMat = new THREE.MeshBasicMaterial({ color: '#ff2a1a' });
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), lampMat); lamp.position.set(0, 0.48, 0.03); vent.add(lamp);
+const lampLight = new THREE.PointLight('#ff3020', 0, 4); lampLight.position.set(0, 0.5, 0.4); vent.add(lampLight);
+// Status screen (in-world UI).
+const screenCanvas = document.createElement('canvas'); screenCanvas.width = 700; screenCanvas.height = 420;
+const screenTex = new THREE.CanvasTexture(screenCanvas); screenTex.colorSpace = THREE.SRGBColorSpace;
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.84), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+screen.position.set(1.95, 1.2, -1.96); room.add(screen);
+const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.96, 0.04), std('#0d111a', { metalness: 0.6 })); bezel.position.set(1.95, 1.2, -1.99); room.add(bezel);
+// Screen modes: nominal | alarm | rule | call. Rule and call show the flight director live from mission control.
+function drawScreen(mode, t, o = {}) {
+  const g = screenCanvas.getContext('2d'), w = 700, h = 420;
+  const flash = Math.floor(t * 4) % 2 === 0;
+  g.fillStyle = { alarm: flash ? '#d4141c' : '#c01219', call: flash ? '#5a0f16' : '#4a0c12', rule: '#0d2238', nominal: '#0b2a33' }[mode];
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffd400'; for (let x = -40; x < w; x += 56) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 28, 0); g.lineTo(x + 8, 26); g.lineTo(x - 20, 26); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 22px monospace';
+  g.fillText(mode === 'rule' || mode === 'call' ? 'MISSION CONTROL  ·  LIVE' : 'ECLSS  ·  AIR LOOP 2', 24, 62);
+  if (mode === 'rule' || mode === 'call') { g.fillStyle = flash ? '#ff3b30' : '#7a1a1a'; g.beginPath(); g.arc(w - 40, 54, 10, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.fillStyle = '#fff';
+  if (mode === 'alarm') { g.font = '900 78px Arial Black, sans-serif'; g.fillText('AIR FILTER', w / 2, 200); g.fillText('CLOGGED', w / 2, 290); g.font = '700 26px monospace'; g.fillText('PARTICULATE: NaCl', w / 2, 350); }
+  else if (mode === 'nominal') { g.fillStyle = C.teal; g.font = '900 64px Arial Black, sans-serif'; g.fillText('ALL NOMINAL', w / 2, 240); }
+  else {
+    drawChar(director, o.dir || pose({ expr: 'neutral' }));
+    g.drawImage(director.cv, -20, 70, 300, 391);
+    const cx = 480;
+    if (mode === 'rule') {
+      g.fillStyle = '#ffd400'; g.font = '900 30px Arial Black, sans-serif'; g.fillText('RULE #1', cx, 120);
+      g.fillStyle = '#fff'; g.font = '900 64px Arial Black, sans-serif'; g.fillText('NOTHING', cx, 190); g.fillText('LOOSE', cx, 255);
+      g.font = '800 28px Arial Black, sans-serif'; g.fillStyle = '#ff6b57';
+      (o.items || []).forEach((it, i) => g.fillText('✕ ' + it, cx, 305 + i * 38));
+    } else {
+      g.fillStyle = flash ? '#ffffff' : '#ffd400'; g.font = '900 120px Arial Black, sans-serif'; g.fillText('SALT?!', cx, 270);
+    }
+  }
+  g.textAlign = 'left'; screenTex.needsUpdate = true;
+}
+// Lights: warm practicals overhead, cool spill from the window.
+const warm1 = new THREE.PointLight(C.warm, 6, 9, 1.6); warm1.position.set(-1.2, 2.2, 0.8); room.add(warm1);
+const warm2 = new THREE.PointLight(C.warm, 5, 9, 1.6); warm2.position.set(1.4, 2.2, 1.6); room.add(warm2);
+const windowLight = new THREE.PointLight('#7fb4ff', 3, 7, 1.6); windowLight.position.set(0.4, 0.55, -1.4); room.add(windowLight);
+
+// ---------- Earth, stars, sun ----------
+const sun = new THREE.DirectionalLight('#fff6e8', 1.7); sun.position.set(-30, 20, 15); scene.add(sun);
+const earthTex = canvasTex(2048, 1024, (g, w, h) => {
+  g.fillStyle = '#1d5ea8'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) { // continents: clusters of green/brown blobs
+    const cx = rand() * w, cy = h * (0.2 + rand() * 0.6);
+    for (let k = 0; k < 40; k++) { g.fillStyle = rand() > 0.35 ? '#3f8a3c' : '#a58a55'; g.beginPath(); g.ellipse(cx + (rand() - 0.5) * 220, cy + (rand() - 0.5) * 120, 10 + rand() * 50, 8 + rand() * 30, rand() * 3, 0, 7); g.fill(); }
+  }
+  g.fillStyle = '#eef3f7'; g.fillRect(0, 0, w, 50); g.fillRect(0, h - 50, w, 50);
+});
+const cloudTex = canvasTex(2048, 1024, (g, w, h) => {
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.5})`; g.beginPath(); g.ellipse(rand() * w, rand() * h, 20 + rand() * 90, 8 + rand() * 30, 0, 0, 7); g.fill(); }
+});
+const earth = new THREE.Group(); scene.add(earth);
+earth.add(new THREE.Mesh(new THREE.SphereGeometry(20, 96, 64), std('#ffffff', { map: earthTex, roughness: 0.8, metalness: 0 })));
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(20.25, 96, 64), new THREE.MeshStandardMaterial({ map: cloudTex, transparent: true, opacity: 0.55, depthWrite: false }));
+earth.add(clouds);
+earth.add(new THREE.Mesh(new THREE.SphereGeometry(20.9, 64, 48), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec3 n; varying vec3 v; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); v = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+  fragmentShader: 'varying vec3 n; varying vec3 v; void main(){ float f = pow(1. - max(dot(n, v), 0.), 3.); gl_FragColor = vec4(.35,.65,1., f); }',
+})));
+const starPos = [];
+for (let i = 0; i < 4000; i++) { const v = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(900); starPos.push(v.x, v.y, v.z); }
+scene.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3)), new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.6, sizeAttenuation: false })));
+
+// ---------- exterior: the station ----------
+const station = new THREE.Group(); station.position.set(0, 300, 0); scene.add(station);
+const white = std('#e4e8ee', { roughness: 0.45, metalness: 0.2 });
+for (const [x, len] of [[-2.2, 2.6], [0, 1.6], [2, 2.4]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, len, 32), white); m.rotation.z = Math.PI / 2; m.position.x = x; station.add(m); }
+for (const x of [-0.9, 0.9]) { const node = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), white); node.position.x = x; station.add(node); }
+const stripeBand = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.12, 32), std(C.stripe)); stripeBand.rotation.z = Math.PI / 2; stripeBand.position.x = -2.2; station.add(stripeBand);
+const truss = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5.5, 0.12), std('#9aa3ad', { metalness: 0.8 })); station.add(truss);
+const solarTex = canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#16305f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5a7fc4'; g.lineWidth = 2; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } });
+for (const y of [-2.3, 2.3]) for (const z of [-1, 1]) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.6, 1.4), std('#ffffff', { map: solarTex, metalness: 0.7, roughness: 0.25 }));
+  p.position.set(0, y, z * 0.85); station.add(p);
+}
+const nameTex = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#1b2233'; g.font = 'italic 900 84px Arial Black, sans-serif'; g.textAlign = 'center'; g.fillText('HALCYON', w / 2, 96); });
+const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.37), new THREE.MeshStandardMaterial({ map: nameTex, transparent: true }));
+nameplate.position.set(2, 0.15, 0.43); station.add(nameplate);
+const portMat = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
+for (let i = 0; i < 4; i++) { const w = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), portMat); w.position.set(-3 + i * 0.4, -0.12, 0.425); station.add(w); }
+
+// ---------- characters: flat 2D cutouts in the 3D world ----------
+// Original crew in the reference design language: big white heads, pill bodies, stick limbs, thick outlines.
+const makeChar = (look) => createCharacter(room, look);
+const drawChar = drawCharacter, placeChar = placeCharacter;
+const juno = makeChar({ suit: '#2fbfb2', patch: '#ff8a2a', hair: '#2b2018', hairStyle: 'swoop' });
+const pip = makeChar({ suit: '#ff6b57', patch: '#2f7de1', hair: '#d9772b', hairStyle: 'curl', glasses: true });
+
+// ---------- props for close-ups ----------
+const props = new THREE.Group(); room.add(props);
+const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 0.9, roughness: 0.08, thickness: 0.2, ior: 1.45 });
+const metal = std('#c7ced8', { metalness: 1, roughness: 0.25 });
+const shaker = new THREE.Group();
+shaker.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.42, 40), glass));
+const saltFill = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.25, 32), std('#f4f6f8', { roughness: 0.9 })); saltFill.position.y = -0.07; shaker.add(saltFill);
+const capM = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 40), metal); capM.position.y = 0.27; shaker.add(capM);
+props.add(shaker);
+// Floating salt grains: instanced, deterministic paths, catch the light so bloom makes them sparkle.
+const N = 420;
+const grainMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.12, roughness: 0.2 });
+const grainFx = particles(props, { count: N, geometry: new THREE.BoxGeometry(0.008, 0.008, 0.008), material: grainMat, random: rand });
+const grains = grainFx.mesh, grainsAt = (fn) => grainFx.update(fn);
+const dummy = new THREE.Object3D(); // for one-off instanced setups (pepper flecks)
+// Squeeze bottles.
+const bottleProfile = [[0, -0.5], [0.2, -0.5], [0.24, -0.45], [0.24, 0.2], [0.2, 0.32], [0.08, 0.4], [0.06, 0.55], [0.03, 0.62], [0, 0.62]].map(([x, y]) => new THREE.Vector2(x, y));
+// The label wraps around the bottle, so the word is printed twice (front and back).
+const labelTex = (word, bg, fg) => canvasTex(1024, 256, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = '900 120px Arial Black, sans-serif'; g.textAlign = 'center'; for (const x of [w / 4, (3 * w) / 4]) g.fillText(word, x, 175, w / 2 - 40); });
+function makeBottle(liquid, word, bg, fg) {
+  const b = new THREE.Group();
+  b.add(new THREE.Mesh(new THREE.LatheGeometry(bottleProfile, 48), glass));
+  const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.62, 40), liquid); liq.position.y = -0.17; b.add(liq);
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.3, 48, 1, true), new THREE.MeshStandardMaterial({ map: labelTex(word, bg, fg), side: THREE.DoubleSide }));
+  label.position.y = -0.12; b.add(label);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 24), std(bg)); cap.position.y = 0.58; b.add(cap);
+  props.add(b); return b;
+}
+const saltBottle = makeBottle(new THREE.MeshPhysicalMaterial({ color: '#bfe4ff', transmission: 0.7, roughness: 0.05, thickness: 0.4 }), 'SALT', '#ffffff', '#1d6fd6');
+const pepperBottle = makeBottle(std('#3b240c', { roughness: 0.15, metalness: 0.1 }), 'PEPPER', '#1c1c1c', '#ffcf3a');
+const flecks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.008, 6, 6), std('#0a0a0a'), 160);
+for (let i = 0; i < 160; i++) { dummy.position.set((rand() - 0.5) * 0.36, -0.45 + rand() * 0.55, (rand() - 0.5) * 0.36); dummy.updateMatrix(); flecks.setMatrixAt(i, dummy.matrix); }
+pepperBottle.add(flecks);
+// Liquid droplet + tortilla.
+const drop = new THREE.Mesh(new THREE.SphereGeometry(0.09, 32, 24), new THREE.MeshPhysicalMaterial({ color: '#d6f0ff', transmission: 0.85, roughness: 0.02, thickness: 0.2, ior: 1.33 })); props.add(drop);
+const tortillaTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#e9cc8f'; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 7); g.fill(); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(150,95,40,${0.3 + rand() * 0.5})`; g.beginPath(); g.ellipse(rand() * w, rand() * h, 4 + rand() * 14, 3 + rand() * 9, rand() * 3, 0, 7); g.fill(); } });
+const tortilla = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.025, 48), std('#ffffff', { map: tortillaTex, roughness: 0.85 })); props.add(tortilla);
+const wetSpot = new THREE.Mesh(new THREE.CircleGeometry(0.07, 24), new THREE.MeshPhysicalMaterial({ color: '#cfe9ff', transmission: 0.6, roughness: 0.02, transparent: true, opacity: 0.8 }));
+wetSpot.rotation.x = -Math.PI / 2; tortilla.add(wetSpot);
+const crumb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.03), std('#c99a5a', { roughness: 0.9 })); props.add(crumb);
+
+// Flight director: drawn into the wall screen during mission-control calls, never placed in the room.
+const director = makeChar({ suit: '#d6cfc0', patch: '#2f7de1', hair: '#9aa0a6', hairStyle: 'swoop', headset: true });
+room.remove(director.mesh);
+
+// Bread slice that bursts into crumbs.
+const breadShape = new THREE.Shape();
+breadShape.moveTo(-0.3, -0.35); breadShape.lineTo(0.3, -0.35); breadShape.lineTo(0.3, 0.12);
+breadShape.bezierCurveTo(0.42, 0.32, 0.18, 0.45, 0, 0.36); breadShape.bezierCurveTo(-0.18, 0.45, -0.42, 0.32, -0.3, 0.12); breadShape.closePath();
+const bread = new THREE.Mesh(new THREE.ExtrudeGeometry(breadShape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }),
+  [std('#f1dcab', { roughness: 0.95 }), std('#b5733a', { roughness: 0.8 })]);
+props.add(bread);
+const NC = 220;
+const crumbFx = particles(props, { count: NC, geometry: new THREE.DodecahedronGeometry(0.014), material: std('#c99a5a', { roughness: 0.9 }), random: rand });
+const crumbs = crumbFx.mesh;
+
+// Red alarm beacons on the station exterior.
+const beaconMat = new THREE.MeshBasicMaterial({ color: '#5a1410', toneMapped: false }); // bright enough to bloom when lit
+for (const [x, y, z] of [[-3.4, 0.45, 0], [-0.9, 0.55, 0], [0.9, 0.55, 0], [3.1, 0.45, 0], [0, 2.9, 0], [0, -2.9, 0]]) {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), beaconMat); b.position.set(x, y, z); station.add(b);
+}
+const beaconLight = new THREE.PointLight('#ff2a1a', 0, 12); beaconLight.position.set(0, 1.5, 2); station.add(beaconLight);
+function alarmLights(on, t) { // pulses the interior practicals and the station beacons red
+  const blink = on && Math.floor(t * 3) % 2 === 0;
+  warm1.color.set(blink ? '#ff3b2f' : C.warm); warm2.color.set(blink ? '#ff3b2f' : C.warm);
+  beaconMat.color.set(blink ? '#ff7a66' : '#5a1410'); beaconLight.intensity = blink ? 30 : 0;
+  document.getElementById('alarm').style.opacity = on ? (blink ? 1 : 0.35) : 0;
+}
+
+// ---------- post ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.3, 0.4, 0.92));
+composer.addPass(new OutputPass());
+
+// ---------- shots (one per narration line in timings.json) ----------
+const { look, moveCam } = cameraRig(camera);
+const timing = await loadTimings([], 60); // video is 60 s; the last shot holds after the punchline
+const { shots } = timing, wt = timing.wordTime, HOLD = timing.length - timing.total;
+function hideAll() {
+  for (const o of [juno.mesh, pip.mesh, shaker, grains, saltBottle, pepperBottle, drop, tortilla, crumb, bread, crumbs]) o.visible = false;
+  lampLight.intensity = 0; lampMat.color.set('#5a1410');
+  earth.position.set(6, -14, -60); earth.scale.setScalar(1.6); // view through the galley window
+  drawScreen('nominal', 0); alarmLights(false, 0); grainMat.emissiveIntensity = 0.12;
+}
+// Grain paths shared by the burst and the vent shots.
+const burstPos = (k, [a, b, c, e]) => [-0.86 + k * (0.15 + b * 0.9), 0.1 + k * (c - 0.3) * 0.9, -0.35 + k * (e - 0.5) * 0.8];
+const ventPos = (v, t, [a, b, c, e]) => { const sw = (1 - v) * 0.4; return [1.95 + Math.cos(t * 2 + a * 9) * sw, -1.2 + Math.sin(t * 2 + a * 9) * sw * 0.6, -1.9 + (1 - v) * 0.8 * e]; };
+
+const S = [
+  // 1. Hook: Juno with a salt shaker, Pip watching. Push-in.
+  (p, t) => { look(-0.3, 0.3, 3.7 - 1.0 * ease(p), -0.55, 0.15, -0.6); placeChar(juno, -0.75, 0, -0.6, pose({ expr: 'smile', hold: 'shaker', armL: [-2.3, -1.9], holdTilt: -0.3 + Math.sin(t * 9) * 0.25 }), t); placeChar(pip, 1.2, 0.2, -1.0, pose({ expr: 'neutral', look: -1 }), t); },
+  // 2. Mission control's rule on the wall screen; the banned items tick in word by word. Pip listens.
+  (p, t) => { look(1.95, 1.1, 0.85 - 0.3 * ease(p), 1.95, 1.15, -2, 45);
+    drawScreen('rule', t, { dir: pose({ expr: 'skeptic', talk: talk(t), armL: [-1.9, -1.5 + Math.sin(t * 12) * 0.3] }), items: ['crumbs', 'powder', 'grains'].filter((x) => t >= wt(1, x)).map((x) => 'NO ' + x.toUpperCase()) });
+  },
+  // 3. "But Juno brought a salt shaker from home." Smug, shades on.
+  (p, t) => { look(-0.5, 0.3, 2.6 - 0.6 * ease(p), -0.6, 0.25, -0.6); placeChar(juno, -0.6, 0, -0.6, pose({ expr: 'smug', shades: true, hold: 'shaker', armL: [-2.1, -1.7], holdTilt: Math.sin(t * 3) * 0.2 }), t); },
+  // 4. "It's just salt. What's it going to do?" Close-up, shaker waggles.
+  (p, t) => { look(-0.6, 0.55, 1.9 - 0.3 * p, -0.6, 0.45, -0.6, 45); placeChar(juno, -0.6, 0, -0.6, pose({ expr: 'smug', shades: true, hold: 'shaker', armL: [-2.1, -1.7], holdTilt: Math.sin(t * 8) * 0.35, talk: talk(t) }), t); },
+  // 5. Pip's bad feeling: sweat, eyes on Juno.
+  (p, t) => { look(0.9, 0.5, 2.3 - 0.5 * ease(p), 0.9, 0.4, -0.6, 45); placeChar(pip, 0.9, 0.05, -0.6, pose({ expr: p > 0.45 ? 'shock' : 'neutral', look: -1, sweat: true, armL: [2.3, 2.7], armR: [0.8, 0.4] }), t); },
+  // 6. Macro: one shake, the grains don't fall... they float.
+  (p, t) => { look(-0.55, 0.3, 1.05 - 0.25 * p, -0.85, 0.3, -0.35, 42); shaker.visible = grains.visible = true; shaker.position.set(-1.0, 0.05, -0.35);
+    const shook = after(t, shots[5].from, 0.25); shaker.rotation.set(0, 0, lerp(-1.6, -2.2, shook) + Math.sin(t * 10) * 0.12 * shook);
+    const burst = clamp01((t - shots[5].from - 0.2) / 2.6);
+    grainsAt((d, s) => { const k = clamp01(burst * 1.5 - s[0] * 0.5); d.position.set(...burstPos(k, s)); d.rotation.set(t * 3 * s[4], t * 2 * s[0], 0); d.scale.setScalar(k > 0 ? 1 : 0.001); }); },
+  // 7. Follow the grains into the vent, crane up to the alarm on "clogs".
+  (p, t) => { const tc = wt(6, 'clogs'); const k1 = after(t, shots[6].from, 0.9), k2 = after(t, tc - 0.1, 0.6);
+    moveCam([[[-0.3, 0.1, 1.2], [-0.4, 0.1, -0.4]], [[1.8, -0.95, 1.0], [1.95, -1.15, -2], k1], [[1.8, 0.95, 1.5], [1.95, 1.15, -2], k2]], 45);
+    grains.visible = true; const toVent = clamp01((t - shots[6].from) / 1.8);
+    grainsAt((d, s) => { const v = clamp01(toVent * 1.3 - s[0] * 0.3); d.position.set(...lerp3(burstPos(1, s), ventPos(v, t, s), ease(toVent))); d.rotation.set(t * 3 * s[4], t * 2 * s[0], 0); d.scale.setScalar(1); });
+    const on = t >= tc; drawScreen(on ? 'alarm' : 'nominal', t); alarmLights(on, t); lampLight.intensity = on ? 3 * (Math.floor(t * 4) % 2) : 0; },
+  // 8. Exterior: beacons flash across the whole station.
+  (p, t) => { earth.position.set(0, 300 - 24, -10); earth.scale.setScalar(1); alarmLights(true, t); const a = 0.2 + p * 0.35;
+    look(Math.sin(a) * 11 + shake(t, 0.03), 301.2 + shake(t + 1, 0.03), Math.cos(a) * 11, 0, 299.8, 0, 45); station.rotation.set(0.25, 0.3, 0.15); },
+  // 9. Extreme close-up: a grain in Pip's eye.
+  (p, t) => { const sh = shake(t, 0.01); look(0.85 + sh, 0.6 + sh, 1.35 - 0.15 * p, 0.85, 0.55, -0.5, 45); alarmLights(true, t);
+    placeChar(pip, 0.85, 0.0, -0.45, pose({ expr: 'pain', armL: [-1.7, -2.4], armR: [-1.3, -0.7], talk: talk(t) }), t);
+    grains.visible = true; grainsAt((d, [a, b, c], i) => { const k = clamp01(p * 2 - a); d.position.set(0.3 + k * 0.48 + (b - 0.5) * 0.4 * (1 - k), 0.65 + (c - 0.5) * 0.4 * (1 - k), 0.3 - k * 0.68); d.rotation.set(t * 5, t * 3, 0); d.scale.setScalar(i < 30 ? 1 : 0.001); }); },
+  // 10. Mission control calls: the director yells "SALT?!"; Juno sweats in the foreground.
+  (p, t) => { look(1.95, 0.85, 1.25 - 0.35 * ease(p), 1.95, 0.95, -2, 45); alarmLights(true, t);
+    const angry = t >= wt(9, 'they'); drawScreen('call', t, { dir: pose({ expr: angry ? 'shock' : 'skeptic', talk: talk(t), armL: [-2.4, -1.8], armR: angry ? [-0.6, -1.2] : [0.9, 0.5] }) });
+    placeChar(juno, 1.8, 0.1, -1.0, pose({ expr: 'shock', sweat: true, look: 1, armL: [2.4, 2.8], armR: [0.7, 0.3] }), t); },
+  // 11. Exterior, calm again: "This is exactly why NASA turned salt into a liquid."
+  (p, t) => { earth.position.set(0, 300 - 24, -10); earth.scale.setScalar(1); const a = 0.5 + p * 0.4; look(Math.sin(a) * 12, 301 - 0.6 * p, Math.cos(a) * 12, 0, 299.6, 0, 45); station.rotation.set(0.25, 0.3, 0.15); },
+  // 12. Both bottles; the camera trucks from SALT to PEPPER on "pepper".
+  (p, t) => { const k = after(t, wt(11, 'pepper') - 0.2, 0.6); look(lerp(-0.42, 0.42, k), 0.15, 1.8 - 0.25 * p, lerp(-0.42, 0.42, k), 0.0, -0.3, 40);
+    saltBottle.visible = pepperBottle.visible = true; saltBottle.position.set(-0.42, 0, -0.3); pepperBottle.position.set(0.42, 0.04, -0.3);
+    saltBottle.rotation.set(0.08, -Math.PI / 2 + Math.sin(t * 1.4) * 0.25, Math.sin(t) * 0.06); pepperBottle.rotation.set(-0.06, -Math.PI / 2 + Math.sin(t * 1.4 + 1) * 0.25, Math.sin(t + 1) * 0.06); },
+  // 13. A droplet floats onto the tortilla and sticks on "clings".
+  (p, t) => { look(-0.2, 0.45, 1.75 - 0.2 * p, -0.15, 0.0, -0.3, 40); saltBottle.visible = tortilla.visible = drop.visible = true;
+    saltBottle.position.set(-0.75, 0.55, -0.4); saltBottle.rotation.set(0, 0, -2.3); tortilla.position.set(0.05, -0.35, -0.3); tortilla.rotation.set(0.5, t * 0.2, 0.1);
+    const tl = wt(12, 'clings'); const k = ease(clamp01((t - shots[12].from - 0.1) / Math.max(0.3, tl - shots[12].from - 0.1))); const land = t >= tl;
+    drop.position.set(lerp(-0.45, 0.05, k), lerp(0.42, -0.3, k), -0.32); drop.scale.set(land ? 1.3 : 1 + Math.sin(t * 18) * 0.08, land ? 0.35 : 1 - Math.sin(t * 18) * 0.08, land ? 1.3 : 1);
+    wetSpot.visible = land; wetSpot.position.y = 0.014; },
+  // 14. Bread bursts into crumbs on "crumbs"; they float into everything.
+  (p, t) => { const tc = wt(13, 'crumbs'); const k = clamp01((t - tc) / 2.6);
+    look(0.1 + 0.3 * k, 0.15, 1.9 + 0.6 * ease(k), 0.1, 0.0, -0.4, 42);
+    bread.visible = crumbs.visible = true; bread.position.set(0, -0.05, -0.45); bread.rotation.set(0.15 + Math.sin(t) * 0.05, Math.sin(t * 0.7) * 0.3, Math.sin(t * 1.3) * 0.05 + (k > 0 ? Math.sin(t * 40) * 0.02 * (1 - k) : 0));
+    crumbFx.update((d, [a, b, c, e]) => { const kk = clamp01(k * 1.4 - a * 0.4); const ang = b * Math.PI * 2, el = (c - 0.5) * 2.2;
+      d.position.set(Math.cos(ang) * (0.18 + kk * 1.3), 0.05 + el * (0.12 + kk * 0.6), -0.45 + Math.sin(ang) * kk * 0.9); d.rotation.set(t * 3 * e, t * 2, 0); d.scale.setScalar(kk > 0 ? 1 : 0.001); }); },
+  // 15. "So astronauts eat tortillas instead." Both happy.
+  (p, t) => { look(0.15, 0.3, 3.4 - 0.4 * ease(p), 0.05, 0.15, -0.65); placeChar(juno, -0.55, 0, -0.6, pose({ expr: 'smile', hold: 'tortilla', armL: [0.3, -1.2] }), t); placeChar(pip, 0.65, 0.1, -0.7, pose({ expr: 'smile', look: -1, armR: [-0.6, -0.9] }), t); },
+  // 16. Punishment: Juno picks grains out of the vent with tweezers; Pip supervises.
+  (p, t) => { look(1.45, -0.5, 1.55 - 0.3 * ease(p), 1.55, -0.95, -1.9, 45); drawScreen('nominal', t);
+    placeChar(juno, 1.1, -0.85, -1.3, pose({ expr: t >= wt(15, 'one') ? 'pain' : 'shock', sweat: true, hold: 'tweezers', armL: [0.2, -0.4 + Math.sin(t * 6) * 0.2], talk: 0 }), t);
+    placeChar(pip, 2.35, -0.35, -1.7, pose({ expr: 'skeptic', look: -1 }), t);
+    grains.visible = true; grainsAt((d, s, i) => { d.position.set(...ventPos(1, t, s)); d.position.z += 0.05; d.scale.setScalar(i < 60 ? 1 : 0.001); d.rotation.set(t, t * 2, 0); }); },
+  // 17. Macro: one grain drifts free out of the vent toward the lens and glints. Holds after "ambition".
+  (p, t) => { look(1.6, -0.75, -0.15 - 0.25 * ease(p), 1.88, -0.82, -1.7, 40); drawScreen('nominal', t);
+    grains.visible = true; grainMat.emissiveIntensity = 0.12 + 1.2 * after(t, wt(16, 'ambition'), 0.4);
+    grainsAt((d, s, i) => { if (i === 0) { const k = clamp01((t - shots[16].from) / (shots[16].to + HOLD - shots[16].from)); d.position.set(lerp(1.95, 1.74, k), lerp(-0.92, -0.7, k) + Math.sin(t * 2) * 0.012, lerp(-1.85, -0.95, k)); d.scale.setScalar(9); } // floats up in front of the dark wall above the vent
+      else { d.position.set(...ventPos(1, t, s)); d.scale.setScalar(i < 60 ? 1 : 0.001); } d.rotation.set(t * 1.5, t * 2, 0); }); },
+];
+
+const caption = wordCaptions(document.getElementById('cap'), shots);
+function frame() {
+  const t = performance.now() / 1000;
+  const { i, p } = timing.shotAt(t);
+  hideAll();
+  S[i](p, t);
+  clouds.rotation.y = t * 0.01;
+  caption(t);
+  composer.render();
+  requestAnimationFrame(frame);
+}
+await document.fonts.ready;
+frame();
+window.__ready = true;
+</script>
+</body>
+</html>
