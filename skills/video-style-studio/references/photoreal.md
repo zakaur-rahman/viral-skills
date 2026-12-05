@@ -6,7 +6,7 @@ Three ways to build a video, from fastest to most realistic. Pick per video, or 
 |---|---|---|---|
 | Good for | 2D cutout characters, motion graphics, explainers, stylised 3D | Photoreal objects, macro props, anatomy, product shots | **Photoreal humans**, full Zack D. Films-style scenes |
 | Assets | Built in code | Poly Haven scans (HDRI, PBR, models) | Poly Haven scans + MPFB humans (CC0 MakeHuman) |
-| Speed per 1080×1920 frame | ~0.05–0.5 s | Raster: ~0.1–0.5 s. Path traced: much slower, see below. | EEVEE: about 2.5 s at 540×960, more at full size. Cycles: about 9 s at 540×960. |
+| Speed per frame (GTX 1650) | ~0.05–0.5 s | Raster: ~0.1–0.5 s. Path traced at 64 samples: ~4 s at 540×960 (~15 s at full size), plus about 1.5 min of one-time shader compiling. | EEVEE: about 2.5 s at 540×960. Cycles: about 9 s at 540×960. Both take more at full size. |
 | A 60 s video | Minutes | Raster: minutes. Path traced: hours. | EEVEE: about 1.5–4 h. Cycles: an overnight job. |
 
 Rules of thumb:
