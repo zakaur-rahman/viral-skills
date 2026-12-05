@@ -6,3 +6,4 @@ critique/
 selftest-stills/
 __pycache__/
 *.pyc
+.venv/
