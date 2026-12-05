@@ -88,6 +88,7 @@ Start from `<skill-dir>/templates/scene.html`. Copy it to `video/<project-slug>/
 - **Paths:** assets go in `video/<project-slug>/assets/` and are loaded by relative path. The renderer serves the folder over http.
 - **Overlays:** captions and graphics are HTML/CSS on top of the canvas, driven by the same `t`.
 - **Shot timing:** the template loads `timings.json` before `__ready` and maps each narration line onto a shot. Keep one shot per narration line.
+- **Moving particles:** set `frustumCulled = false` on any `InstancedMesh` or `Points` whose instances move between shots. three.js caches their bounds from the first frame they are drawn, then silently skips drawing them anywhere outside those bounds.
 - **Three.js:** load from the CDN import map in the template. Use addons such as `GLTFLoader`, `RGBELoader` and `EffectComposer` from `three/addons/`.
 
 Assets: when the style guide asks for realism, download free CC0 assets instead of modelling from primitives. Good sources are Poly Haven (HDRIs, PBR textures, models), ambientCG (textures) and Quaternius or Poly Pizza (CC0 rigged characters, as GLB). List every asset with its source and license in `video/<project-slug>/credits.md`.
