@@ -34,6 +34,8 @@ const sceneDir = path.dirname(path.resolve(scene));
 const stills = flag('frames');
 const framesDir = stills ? path.resolve(out) : await mkdtemp(path.join(tmpdir(), 'vss-blender-'));
 await mkdir(framesDir, { recursive: true });
+// Clear frames from a previous run, or the contact sheet mixes stale stills in.
+for (const f of readdirSync(framesDir)) if (/^f\d{5}\.png$/.test(f)) await rm(path.join(framesDir, f));
 const pass = ['size', 'fps', 'engine', 'samples', 'frames', 'view'].filter((k) => flag(k)).map((k) => `--${k}=${flag(k)}`);
 
 const code = await new Promise((resolve) => {

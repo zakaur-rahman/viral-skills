@@ -259,21 +259,40 @@ def pose(body, bones, reset=False):
     for name, rot in bones.items():
         pb = rig.pose.bones[name]; pb.rotation_mode = 'XYZ'; pb.rotation_euler = [math.radians(a) for a in rot]
 
+def bone_world(body, name, end='tail'):
+    """World position of a bone's head or tail after posing (e.g. a fingertip: 'finger2-3.R', end='tail')."""
+    bpy.context.view_layer.update()
+    rig = rig_of(body); pb = rig.pose.bones[name]
+    return rig.matrix_world @ (pb.tail if end == 'tail' else pb.head)
+
+def bone_axes(body, name):
+    """World-space (x, y, z) unit axes of a posed bone: y runs along the bone; use x/z to find palm or nail sides."""
+    bpy.context.view_layer.update()
+    rig = rig_of(body); m = (rig.matrix_world @ rig.pose.bones[name].matrix).to_3x3().normalized()
+    return m.col[0].copy(), m.col[1].copy(), m.col[2].copy()  # columns are views into a temporary matrix: copy them
+
 # ---------- camera ----------
-def _aim(obj, target):
-    d = Vector(target) - obj.location
-    obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+def _aim(obj, target, up=None):
+    d = (Vector(target) - obj.location).normalized()
+    if up is None:
+        obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); return
+    from mathutils import Matrix
+    x = d.cross(Vector(up)).normalized(); y = x.cross(d)  # camera looks down -Z with +Y up on screen
+    obj.rotation_euler = Matrix((x, y, -d)).transposed().to_euler()
 
 def camera(lens=50, dof=None):
     cd = bpy.data.cameras.new('Camera'); cd.lens = lens
+    # Default near clip (0.1 m) cuts away macro subjects a few cm from the lens.
+    cd.clip_start = 0.001; cd.clip_end = 1000
     if dof:
         cd.dof.use_dof = True; cd.dof.aperture_fstop = dof
     o = bpy.data.objects.new('Camera', cd); bpy.context.scene.collection.objects.link(o); bpy.context.scene.camera = o
     return o
 
-def look(cam, pos, target, lens=None, focus=None):
-    """Place the camera at pos looking at target. focus: distance or a point for depth of field."""
-    cam.location = pos; _aim(cam, target)
+def look(cam, pos, target, lens=None, focus=None, up=None):
+    """Place the camera at pos looking at target. up: world direction that points up on screen (rolls the camera).
+    focus: distance or a point for depth of field."""
+    cam.location = pos; _aim(cam, target, up)
     if lens: cam.data.lens = lens
     if cam.data.dof.use_dof:
         f = focus if focus is not None else target

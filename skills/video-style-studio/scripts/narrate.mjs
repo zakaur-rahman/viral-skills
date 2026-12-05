@@ -1,6 +1,8 @@
 // Free voiceover with exact shot and word timing: one narration line per shot -> narration.wav + timings.json
 // (each shot has from/to/text and words: [{ w, from, to }] for word-by-word captions).
-// Usage: node narrate.mjs <lines.txt> <out-dir> [voice=en-US-GuyNeural] [rate=+0%] [gap-seconds=0.3]
+// Usage: node narrate.mjs <lines.txt> <out-dir> [voice=en-US-GuyNeural] [rate=+0%] [gap-seconds=0.3] [--max-pause=0.3]
+// --max-pause: longest pause allowed between words inside a line (the voice pauses ~0.6 s after each full stop);
+//   0.12-0.18 for continuous, fast narration (Shorts explainers).
 // lines.txt: one shot's narration per line; an empty line = a silent shot (length taken from gap * 4).
 // Needs edge-tts (pip install edge-tts) and an internet connection (Microsoft's online voices).
 import { spawnSync } from 'node:child_process';
@@ -9,7 +11,9 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const [linesFile, outDir, voice = 'en-US-GuyNeural', rate = '+0%', gapArg = '0.3'] = process.argv.slice(2);
+const cli = process.argv.slice(2);
+const maxPause = Number(cli.find((a) => a.startsWith('--max-pause='))?.slice(12) ?? 0.3);
+const [linesFile, outDir, voice = 'en-US-GuyNeural', rate = '+0%', gapArg = '0.3'] = cli.filter((a) => !a.startsWith('--'));
 if (!linesFile || !outDir) {
   console.error('Usage: node narrate.mjs <lines.txt> <out-dir> [voice] [rate] [gap-seconds]');
   process.exit(1);
@@ -72,9 +76,20 @@ for (const [i, text] of lines.entries()) {
       await writeFile(wordsFile, JSON.stringify(words));
     }
     // edge-tts appends up to ~0.8 s of silence; cut each line just after its last word (0.15 s tail so the
-    // word isn't clipped), then pad with the chosen gap. WAV keeps durations exact.
-    const end = words.length ? words.at(-1)[2] + 0.15 : null;
-    run('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, ...(end ? ['-t', end.toFixed(3)] : []), '-af', `apad=pad_dur=${gap}`, '-ar', '24000', '-ac', '1', clip]);
+    // word isn't clipped). It also pauses ~0.5-0.8 s after every full stop inside a line: shorten any pause
+    // between words to maxPause and shift the later word times to match. Then pad with the chosen gap.
+    const end = words.length ? words.at(-1)[2] + 0.15 : duration(mp3);
+    const keep = []; let from = 0;
+    for (let k = 0; k < words.length - 1; k++) {
+      const a = words[k][2], b = words[k + 1][1];
+      if (b - a > maxPause) { keep.push([from, a + maxPause / 2]); from = b - maxPause / 2; }
+    }
+    keep.push([from, end]);
+    const shift = (x) => x - keep.reduce((cut, [s0], k) => (k > 0 && s0 <= x ? cut + (s0 - keep[k - 1][1]) : cut), 0);
+    words = words.map(([w, a, b]) => [w, shift(a), shift(b)]);
+    const graph = keep.map(([s0, e0], k) => `[0:a]atrim=${s0.toFixed(3)}:${e0.toFixed(3)},asetpts=N/SR/TB[s${k}]`).join(';')
+      + `;${keep.map((_, k) => `[s${k}]`).join('')}concat=n=${keep.length}:v=0:a=1,apad=pad_dur=${gap}[out]`;
+    run('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, '-filter_complex', graph, '-map', '[out]', '-ar', '24000', '-ac', '1', clip]);
   }
   clips.push({ clip, text: text.trim(), silent, words });
 }

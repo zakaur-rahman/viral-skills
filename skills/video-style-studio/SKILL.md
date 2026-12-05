@@ -41,7 +41,7 @@ Create `video/<project-slug>/` in the current workspace. Write `shots.md` with o
 Write the narration into `video/<slug>/narration.txt`, **one line per shot**. An empty line makes a short silent shot. Then:
 
 ```
-node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3]
+node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [voice=en-US-GuyNeural] [rate=+0%] [gap=0.3] [--max-pause=0.3]
 ```
 
 This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text, words: [{ w, from, to }] }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. `words` holds the exact time of every spoken word, for word-by-word captions. The trailing silence edge-tts adds is trimmed, so pacing is tight. Render for `total` seconds, plus a short hold at the end if the last shot needs to land.
@@ -50,7 +50,7 @@ This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, te
 - The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
 - Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
 - If the demo is over 20 s, shorten the lines, don't speed the voice up past about `+20%`.
-- **Match the reference pace, and never stretch.** Set rate and gap from the style profile's measured words per minute; continuous narration styles use `gap` 0.05–0.08. Never slow the voice, lengthen gaps or hold shots to reach a target length. If the story is short, the video is short. End it about 1 s after the last word with `loadTimings([], (total) => total + 1)`, and render for that length.
+- **Match the reference pace, and never stretch.** Set rate and gap from the style profile's measured words per minute; continuous narration styles use `gap` 0.05–0.08 and `--max-pause=0.12`–`0.18` (the voice otherwise pauses about 0.6 s at every full stop inside a line). Never slow the voice, lengthen gaps or hold shots to reach a target length. If the story is short, the video is short. End it about 1 s after the last word with `loadTimings([], (total) => total + 1)`, and render for that length.
 - If the user brings their own voiceover, skip the script. Time the shots to their file instead (`ffprobe` gives its duration).
 - If edge-tts can't be used (no internet, or the user declines), make a captions-only video.
 
