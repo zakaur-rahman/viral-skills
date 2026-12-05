@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml"><img src="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg" alt="render test"></a>
-  <img src="https://img.shields.io/badge/version-2.2.0-7c3aed" alt="version 2.2.0">
+  <img src="https://img.shields.io/badge/version-3.0.0-7c3aed" alt="version 3.0.0">
   <img src="https://img.shields.io/badge/Claude%20Code-skill-d97757" alt="Claude Code skill">
   <img src="https://img.shields.io/badge/Google%20Antigravity-skill-4285f4" alt="Google Antigravity skill">
   <img src="https://img.shields.io/badge/license-MIT-16a34a" alt="MIT license">

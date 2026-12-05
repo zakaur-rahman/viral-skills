@@ -50,6 +50,7 @@ This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, te
 - The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
 - Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
 - If the demo is over 20 s, shorten the lines, don't speed the voice up past about `+20%`.
+- **Match the reference pace, and never stretch.** Set rate and gap from the style profile's measured words per minute; continuous narration styles use `gap` 0.05–0.08. Never slow the voice, lengthen gaps or hold shots to reach a target length. If the story is short, the video is short. End it about 1 s after the last word with `loadTimings([], (total) => total + 1)`, and render for that length.
 - If the user brings their own voiceover, skip the script. Time the shots to their file instead (`ffprobe` gives its duration).
 - If edge-tts can't be used (no internet, or the user declines), make a captions-only video.
 
@@ -82,6 +83,9 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
 
 ## 3. Build the scene
 
+**Choose the renderer first.** Read `references/photoreal.md` when the style is photoreal (realistic people, scanned materials, Zack D. Films-like). In short: use Three.js for stylised styles, Three.js with `lib/photoreal.js` for photoreal objects, and Blender (`scripts/render_blender.mjs` with `scripts/blender/vss.py`) for photoreal humans. The rest of this step is the Three.js path.
+
+
 Start from the template and its toolkit: copy `<skill-dir>/templates/scene.html` to `video/<project-slug>/index.html` **and** `<skill-dir>/templates/lib/` to `video/<project-slug>/lib/`. Build with the toolkit rather than re-writing helpers. It already handles the pitfalls below.
 
 - `lib/core.js`:
@@ -107,6 +111,7 @@ Keep the scene contract, or the render breaks:
 - **Time:** all animation is a pure function of `performance.now()/1000`. The renderer controls that clock. Never animate with `setTimeout`, `setInterval` or `Date.now()`.
 - **Randomness:** seeded only, so renders are repeatable.
 - **Ready flag:** load every asset (GLB, HDRI, textures, fonts) first, then set `window.__ready = true`. Do it outside `requestAnimationFrame`, because rAF is frozen until rendering starts.
+- **Async frames:** a scene that needs more than one synchronous call per frame (for example `photoreal.js` path tracing) sets `window.__busy = true` until the frame is drawn, and the renderer waits for it.
 - **Paths:** assets go in `video/<project-slug>/assets/` and are loaded by relative path. The renderer serves the folder over http.
 - **Overlays:** captions and graphics are HTML/CSS on top of the canvas, driven by the same `t`.
 - **Shot timing:** the template loads `timings.json` before `__ready` and maps each narration line onto a shot. Keep one shot per narration line.

@@ -91,7 +91,9 @@ await page.addInitScript(() => {
 await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
 await page.evaluate(() => document.fonts.ready);
 try {
-  const ready = page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
+  // Poll on a timer: the default polls on requestAnimationFrame, which the virtual clock freezes, so a scene that
+  // finishes loading after the first check (HDRIs, models) would never be seen as ready.
+  const ready = page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000, polling: 100 });
   const failed = crash.then(() => { throw new Error('crashed'); });
   await Promise.race([ready, failed]);
 } catch (e) {
@@ -103,6 +105,9 @@ try {
   process.exit(1);
 }
 
+// A scene may set window.__busy = true while it finishes async per-frame work (e.g. path tracing); wait for it.
+const settle = () => page.waitForFunction(() => !window.__busy, null, { polling: 20, timeout: 300_000 });
+
 if (stills) {
   // The scene contract makes every frame a pure function of time, so jump the clock straight to each moment.
   const outDir = path.resolve(outFile);
@@ -110,6 +115,7 @@ if (stills) {
   let now = 0;
   for (const [i, t] of stills.entries()) {
     await page.evaluate((d) => window.__step(d), t * 1000 - now);
+    await settle();
     now = t * 1000;
     await page.screenshot({ path: path.join(outDir, `still_${String(i).padStart(3, '0')}.png`) });
     console.log(`still_${String(i).padStart(3, '0')}.png = ${t.toFixed(2)} s`);
@@ -128,6 +134,7 @@ const subSteps = Math.max(1, Math.round(60 / fps)); // physics/animation ticks a
 const dt = 1000 / fps / subSteps; // sub-steps always sum to exactly one frame
 for (let i = 0; i < totalFrames; i++) {
   await page.evaluate(([n, d]) => { for (let k = 0; k < n; k++) window.__step(d); }, [subSteps, dt]);
+  await settle();
   await page.screenshot({ path: path.join(framesDir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
   if (i % fps === 0) process.stdout.write(`\rframe ${i}/${totalFrames}`);
 }

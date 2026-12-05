@@ -26,7 +26,8 @@ export function canvasTex(w, h, draw) {
 const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 /**
  * Loads timings.json from narrate.mjs. Without it (no narration), uses `fallback` shots ({ from, to, text }),
- * whose words are spread evenly so captions still work. `length` = video length (last shot holds until then).
+ * whose words are spread evenly so captions still work. `length` = video length (last shot holds until then);
+ * pass a function to derive it from the narration, e.g. (total) => total + 1 for a 1 s end hold.
  */
 export async function loadTimings(fallback = [], length) {
   const res = await fetch('timings.json').catch(() => null);
@@ -35,7 +36,7 @@ export async function loadTimings(fallback = [], length) {
     const ws = (s.text || '').split(/\s+/).filter(Boolean), d = (s.to - s.from) / Math.max(1, ws.length);
     s.words = ws.map((w, i) => ({ w, from: s.from + i * d, to: s.from + (i + 1) * d }));
   }
-  const { shots, total } = data, end = length ?? total;
+  const { shots, total } = data, end = typeof length === 'function' ? length(total) : length ?? total;
   return {
     shots, total, length: end,
     /** Start time of the first word in shot i (0-based) that starts with `word`; falls back to the shot start. */
