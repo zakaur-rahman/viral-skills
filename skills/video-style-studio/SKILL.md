@@ -46,6 +46,7 @@ node <skill-dir>/scripts/narrate.mjs video/<slug>/narration.txt video/<slug> [vo
 
 This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, text, words: [{ w, from, to }] }] }`). The scene reads `timings.json`, so every shot lasts exactly as long as its line. `words` holds the exact time of every spoken word, for word-by-word captions. The trailing silence edge-tts adds is trimmed, so pacing is tight. Render for `total` seconds, plus a short hold at the end if the last shot needs to land.
 
+- Each spoken line is cached in `video/<slug>/.tts-cache/`. After a network error, or after editing one line, a rerun only fetches what changed. Failed requests are retried with pauses.
 - The script needs `edge-tts`, a free tool that uses Microsoft's online voices. If `pip install edge-tts` hasn't been run, ask the user before installing it.
 - Pick the voice and rate to match the style guide's narration notes. `edge-tts --list-voices` shows the options. Raise `rate` (for example `+15%`) if the demo runs longer than 20 s.
 - If the demo is over 20 s, shorten the lines, don't speed the voice up past about `+20%`.
@@ -95,6 +96,9 @@ Start from the template and its toolkit: copy `<skill-dir>/templates/scene.html`
   - expressions: `neutral`, `smile`, `smug`, `skeptic`, `shock`, `pain`, `laugh`
   - extras: shades, sweat, glasses, a headset, and held items (`HELD`, or pass a function)
   - `floating: false` for characters standing on a floor, `blink: false` for stills and thumbnails
+  - costume hooks on the look: `drawBody`, `drawHat` and `drawFace`, for uniforms, hats, moustaches and beards
+  - `ground: 0` (placed at `y = 1`) gives a soft contact shadow on the floor
+  - `createCutout` and `placeCutout` handle non-human cutouts (animals, signs) with the same shadow
 
 Add new reusable pieces to `lib/` in the project. Keep the scene file for the story: sets, props and one function per shot.
 

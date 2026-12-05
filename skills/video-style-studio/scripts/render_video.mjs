@@ -86,7 +86,9 @@ await page.addInitScript(() => {
   };
 });
 
-await page.goto(url, { waitUntil: 'networkidle' });
+// 'load' + a long timeout: three.js comes from a CDN, which can be slow on shaky networks. The scene's own
+// __ready flag (below) is what guarantees its assets are loaded.
+await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
 await page.evaluate(() => document.fonts.ready);
 try {
   const ready = page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });

@@ -6,18 +6,54 @@ import * as THREE from 'three';
 export const INK = '#111318';
 export const EXPRESSIONS = ['neutral', 'smile', 'smug', 'skeptic', 'shock', 'pain', 'laugh'];
 
+// Soft round shadow, shared by every cutout.
+let shadowTex;
+function softShadow() {
+  if (!shadowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(0,0,0,.55)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    shadowTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.visible = false;
+  return m;
+}
+
 /**
- * look: { suit, patch, hair, hairStyle: 'swoop' | 'curl', glasses?, headset? }
- * The canvas is wider than the body so arms can reach past the head.
+ * Any flat 2D cutout (a character, an animal, a sign): a canvas on an unlit camera-facing plane, plus a soft ground
+ * shadow that only shows when placed with a `ground` height. Draw into `.cv` with your own function, then set
+ * `.tex.needsUpdate = true`. Size the canvas to match the plane's aspect ratio.
  */
-export function createCharacter(parent, look) {
-  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 1024;
+export function createCutout(parent, { width = 1.5, height = 2, canvas = [768, 1024] } = {}) {
+  const cv = document.createElement('canvas'); [cv.width, cv.height] = canvas;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   // Off-white and not tone-mapped: flat like a cutout, and stays under a 0.9 bloom threshold.
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.0),
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
     new THREE.MeshBasicMaterial({ map: tex, color: '#e9e9e9', transparent: true, alphaTest: 0.02, toneMapped: false, side: THREE.DoubleSide }));
+  const shadow = softShadow(); mesh.add(shadow); // a child, so hiding the cutout hides its shadow too
   parent.add(mesh);
-  return { mesh, cv, tex, look };
+  return { mesh, cv, tex, shadow, width, height };
+}
+
+/** Positions a cutout (x, y = plane centre). With ground set, a shadow sits under it on that ground height. */
+export function placeCutout(c, x, y, z, { ground, shadowWidth = c.width * 0.55 } = {}) {
+  c.mesh.position.set(x, y, z);
+  c.mesh.visible = true;
+  c.shadow.visible = ground !== undefined;
+  if (ground !== undefined) { c.shadow.position.set(0, ground - y + 0.01, 0.05); c.shadow.scale.set(shadowWidth, shadowWidth * 0.35, 1); }
+}
+
+/**
+ * look: { suit, patch?, hair, hairStyle: 'swoop' | 'curl' | 'none', glasses?, headset?,
+ *         drawBody?(g), drawHat?(g, hx, hy), drawFace?(g, hx, hy, expr) }. The draw hooks add costumes, hats,
+ *         moustaches or badges without changing this file. Canvas units: the body spans about x 140-370, the head
+ *         is a circle of radius 175 at (hx, hy) = (256, 290).
+ * A character stands on ground height g when placed at y = g + 1 (feet are at the bottom of the plane).
+ */
+export function createCharacter(parent, look) {
+  return { ...createCutout(parent), look };
 }
 
 /** Default state; override any field. Arm angles are [shoulder, elbow] in radians (0 = right, -PI/2 = up). */
@@ -59,6 +95,7 @@ export function drawCharacter(ch, s) {
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 5; g.beginPath(); g.moveTo(256, 500); g.lineTo(256, 800); g.stroke();
   if (look.patch) { g.fillStyle = look.patch; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.arc(310, 590, 26, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(310, 590, 9, 0, 7); g.fill(); }
   for (const y of [640, 690, 740]) { g.fillStyle = INK; g.beginPath(); g.arc(232, y, 6, 0, 7); g.fill(); }
+  if (look.drawBody) { g.save(); look.drawBody(g); g.restore(); }
   // front arm
   g.lineWidth = 13; g.strokeStyle = INK; g.fillStyle = INK;
   const hand = limb(g, 150, 560, s.armL[0], s.armL[1], 100, 95);
@@ -70,6 +107,7 @@ export function drawCharacter(ch, s) {
   if (look.hairStyle === 'swoop') { g.beginPath(); g.moveTo(120, 210); g.quadraticCurveTo(170, 80, 300, 110); g.quadraticCurveTo(360, 120, 380, 175); g.quadraticCurveTo(300, 140, 250, 175); g.quadraticCurveTo(190, 150, 120, 210); g.fill(); g.stroke(); }
   else if (look.hairStyle === 'curl') { g.beginPath(); g.moveTo(205, 130); g.bezierCurveTo(190, 40, 300, 30, 290, 95); g.bezierCurveTo(330, 70, 350, 120, 300, 135); g.closePath(); g.fill(); g.stroke(); }
   if (look.headset) { g.strokeStyle = '#2b2f36'; g.lineWidth = 14; g.beginPath(); g.arc(hx, hy, 190, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.fillStyle = '#2b2f36'; g.beginPath(); g.ellipse(hx - 178, hy + 10, 26, 44, 0, 0, 7); g.fill(); g.lineWidth = 8; g.beginPath(); g.moveTo(hx - 170, hy + 40); g.quadraticCurveTo(hx - 140, hy + 120, hx - 60, hy + 105); g.stroke(); g.strokeStyle = INK; }
+  if (look.drawHat) { g.save(); look.drawHat(g, hx, hy); g.restore(); }
   // eyes
   const ex = [hx - 62, hx + 62], ey = hy + 5, e = s.expr;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineWidth = 9;
@@ -97,6 +135,7 @@ export function drawCharacter(ch, s) {
     g.fillStyle = '#e0566a'; g.beginPath(); g.ellipse(hx, my + open[1] * 0.55, open[0] * 0.5, open[1] * 0.28, 0, 0, Math.PI); g.fill();
   }
   if (s.sweat) { g.fillStyle = '#8fd3ff'; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.moveTo(hx + 150, hy - 90); g.quadraticCurveTo(hx + 175, hy - 50, hx + 150, hy - 40); g.quadraticCurveTo(hx + 125, hy - 50, hx + 150, hy - 90); g.fill(); g.stroke(); }
+  if (look.drawFace) { g.save(); look.drawFace(g, hx, hy, e); g.restore(); }
   // held item, drawn last so it sits in front of the face
   const item = typeof s.hold === 'function' ? s.hold : HELD[s.hold];
   if (item) { g.save(); g.translate(...hand); g.scale(s.holdScale || 1, s.holdScale || 1); g.strokeStyle = INK; item(g, s); g.restore(); }
@@ -106,14 +145,14 @@ export function drawCharacter(ch, s) {
 
 /**
  * Positions, animates (zero-g bob, leg swing, blinking) and draws a character for time t.
- * Set `floating: false` in the state for characters standing on a floor (no bob).
+ * Set `floating: false` in the state for characters standing on a floor (no bob), and `ground: g` (with y = g + 1)
+ * to cast a soft shadow on that floor.
  * Blinks every 3.3 s; pass blink: false to force eyes open (e.g. thumbnails).
  */
 export function placeCharacter(ch, x, y, z, s, t) {
   const bob = s.floating === false ? 0 : Math.sin(t * 1.7 + x) * 0.05;
-  ch.mesh.position.set(x, y + bob, z);
+  placeCutout(ch, x, y + bob, z, { ground: s.ground });
   ch.mesh.rotation.z = s.floating === false ? 0 : Math.sin(t * 1.1 + x) * 0.04;
-  ch.mesh.visible = true;
   s.legSwing = (s.legSwing || 0) + Math.sin(t * 2.2 + x) * (s.floating === false ? 0.03 : 0.12);
   if (s.blink === undefined) s.blink = (t * 1000 % 3300) < 120;
   drawCharacter(ch, s);

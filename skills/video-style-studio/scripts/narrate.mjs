@@ -4,7 +4,8 @@
 // lines.txt: one shot's narration per line; an empty line = a silent shot (length taken from gap * 4).
 // Needs edge-tts (pip install edge-tts) and an internet connection (Microsoft's online voices).
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp, mkdir, access, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -38,6 +39,9 @@ asyncio.run(main())
 const duration = (file) => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).stdout);
 
 const tmp = await mkdtemp(path.join(tmpdir(), 'vss-tts-'));
+const cacheDir = path.resolve(outDir, '.tts-cache');
+await mkdir(cacheDir, { recursive: true });
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const clips = [];
 for (const [i, text] of lines.entries()) {
   const clip = path.join(tmp, `c${i}.wav`);
@@ -46,13 +50,27 @@ for (const [i, text] of lines.entries()) {
   if (silent) {
     run('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', String(gap * 4), clip]);
   } else {
-    const mp3 = path.join(tmp, `c${i}.mp3`);
-    const r = run(python, ['-c', SPEAK, text, voice, rate, mp3]);
-    if (r.status !== 0) {
-      console.error(`edge-tts failed on line ${i + 1}:\n${r.stderr}`);
-      process.exit(1);
+    // Each spoken line is cached by voice + rate + text, so a rerun (after a network error, or after
+    // editing one line) only fetches what changed.
+    const key = createHash('sha1').update(`${voice}|${rate}|${text.trim()}`).digest('hex').slice(0, 16);
+    const mp3 = path.join(cacheDir, `${key}.mp3`), wordsFile = path.join(cacheDir, `${key}.json`);
+    if (await access(wordsFile).then(() => true, () => false)) {
+      words = JSON.parse(await readFile(wordsFile, 'utf8'));
+    } else {
+      // The online voice service occasionally times out or drops; retry with growing pauses.
+      let r;
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        r = run(python, ['-c', SPEAK, text, voice, rate, mp3]);
+        if (r.status === 0) break;
+        if (attempt < 5) { console.error(`edge-tts failed on line ${i + 1}, retrying (${attempt}/5)...`); sleep(2000 * attempt); }
+      }
+      if (r.status !== 0) {
+        console.error(`edge-tts failed on line ${i + 1}. Lines before it are cached, so just rerun.\n${r.stderr.trim().split('\n').slice(-2).join('\n')}`);
+        process.exit(1);
+      }
+      words = JSON.parse(r.stdout.trim().split(/\r?\n/).at(-1));
+      await writeFile(wordsFile, JSON.stringify(words));
     }
-    words = JSON.parse(r.stdout.trim().split(/\r?\n/).at(-1));
     // edge-tts appends up to ~0.8 s of silence; cut each line just after its last word (0.15 s tail so the
     // word isn't clipped), then pad with the chosen gap. WAV keeps durations exact.
     const end = words.length ? words.at(-1)[2] + 0.15 : null;
