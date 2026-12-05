@@ -57,7 +57,7 @@ This writes `narration.wav` and `timings.json` (`{ total, shots: [{ from, to, te
 
 ### Music & sound effects
 
-Write `video/<slug>/cues.json` from the style guide's Audio section, then run `node <skill-dir>/scripts/mix_audio.mjs video/<slug>`. It writes `mix.wav`, which is the file you pass to `--audio=`. Narration (if present) and music are mixed, the music ducks under the voice, and everything is normalized to -14 LUFS.
+Write `video/<slug>/cues.json` from the style guide's Audio section, then run `node <skill-dir>/scripts/mix_audio.mjs video/<slug>`. It writes `mix.wav`, which is the file you pass to `--audio=`. Narration (if present) and music are mixed, the music ducks under the voice, and everything is normalized to -14 LUFS, or to `"lufs"` when the style measured another loudness (Zack D. Films: -11).
 
 ```json
 {
@@ -78,7 +78,7 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
 - **music:** a built-in bed, or a file path relative to the project. The beds are `drone` (documentary, calm), `tension` (suspense, heartbeat) and `pulse` (upbeat, uses `bpm`).
 - **sfx sounds:** `whoosh` (cuts and fast moves), `boom` (big reveals), `impact` (hits and crashes), `riser` (builds into a moment, and **ends** on its cue), `pop` (caption or word pop-ins), `click` (UI and counters), `ding` (correct answers and wins). A file path also works.
 - **When:** `"word": "clogs"` fires the moment that word is spoken. Add `"shot": N` to search one shot only, or `"nth": 2` for the word's second occurrence. You can also use `"at"`: seconds, or `"shot N"` for the start of shot N. Prefer `word` or `shot N`, which stay in sync when the narration changes. `offset` shifts the sound in seconds. `duration` only matters when there is no narration.
-- Put booms and impacts in narration gaps. If one has to sit under speech, keep its volume at 0.5 or below. A good default is one sound effect per cut at most, so it doesn't turn into noise.
+- Put booms and impacts in narration gaps. If one has to sit under speech, keep its volume at 0.5 or below. A good default is one sound effect per cut at most, so it doesn't turn into noise. Match the style's measured effect count: many explainer channels use only 1–5 per video and let the music carry the mood.
 - **The built-in sounds are synthesized**: free, license-free and the same on every render, but plain. For better music, the user can give a track. Free sources are the YouTube Audio Library and Pixabay Music; credit the track in `credits.md` if its license asks for that. **Never use commercial songs**, because platforms claim or mute them.
 - `mix_audio.mjs` fails if the length is wrong or the mix clips. Fix the volumes it names.
 

@@ -1,4 +1,5 @@
-// Sound design: music bed + timed sound effects + narration -> mix.wav (music ducked under the voice, -14 LUFS).
+// Sound design: music bed + timed sound effects + narration -> mix.wav (music ducked under the voice, -14 LUFS,
+// or cues.json "lufs": the style's measured loudness, e.g. -12).
 // Usage: node mix_audio.mjs <project-dir>
 // Reads <project-dir>/cues.json, plus timings.json and narration.wav when present. See SKILL.md "Music & sound effects".
 // Built-in sounds are synthesised by FFmpeg (no downloads, no licences); any entry can also be a file path instead.
@@ -119,7 +120,7 @@ if (!mixLabels.length) {
   console.error('Nothing to mix: no narration.wav, no music and no sfx.');
   process.exit(1);
 }
-parts.push(`${mixLabels.join('')}amix=inputs=${mixLabels.length}:normalize=0:duration=longest,apad=whole_dur=${total},atrim=0:${total},loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[out]`);
+parts.push(`${mixLabels.join('')}amix=inputs=${mixLabels.length}:normalize=0:duration=longest,apad=whole_dur=${total},atrim=0:${total},loudnorm=I=${cues.lufs ?? -14}:TP=-1.5:LRA=11,aresample=48000[out]`);
 
 const out = p('mix.wav');
 const r = spawnSync('ffmpeg', [...args, '-filter_complex', parts.join(';'), '-map', '[out]', '-ac', '2', out], { encoding: 'utf8' });

@@ -78,6 +78,7 @@ def setup(engine=None, samples=None):
     sc.render.fps = int(arg('fps', 30))
     sc.render.image_settings.file_format = 'PNG'
     sc.view_settings.view_transform = arg('view', 'AgX')  # AgX: filmic highlights; Standard: punchier, more saturated
+    sc.view_settings.exposure = float(arg('exposure', 0))  # stops; match the style's measured brightness
     for look in ('AgX - Punchy', 'Punchy', 'AgX - Medium High Contrast'):  # saturated, Shorts-friendly colour
         try: sc.view_settings.look = look; break
         except TypeError: pass

@@ -1,7 +1,7 @@
 // Photoreal path: render a Blender scene script (see scripts/blender/vss.py) to MP4, or to stills.
 // Usage:
 //   node render_blender.mjs <scene.py> <out.mp4> [--fps=30] [--size=1080x1920] [--engine=EEVEE|CYCLES] [--samples=64]
-//                           [--audio=mix.wav] [--captions=word|phrase|file.ass]
+//                           [--audio=mix.wav] [--captions=word|phrase|file.ass] [--view=Standard] [--exposure=-0.5] [--saturation=1.3]
 //   node render_blender.mjs <scene.py> <out-dir> --frames=2,8.5,30 [--size=540x960]   -> stills + sheet.png
 // Captions word|phrase are built from timings.json next to the scene. Set BLENDER=<path> if Blender isn't found.
 import { spawn, spawnSync } from 'node:child_process';
@@ -36,7 +36,7 @@ const framesDir = stills ? path.resolve(out) : await mkdtemp(path.join(tmpdir(),
 await mkdir(framesDir, { recursive: true });
 // Clear frames from a previous run, or the contact sheet mixes stale stills in.
 for (const f of readdirSync(framesDir)) if (/^f\d{5}\.png$/.test(f)) await rm(path.join(framesDir, f));
-const pass = ['size', 'fps', 'engine', 'samples', 'frames', 'view'].filter((k) => flag(k)).map((k) => `--${k}=${flag(k)}`);
+const pass = ['size', 'fps', 'engine', 'samples', 'frames', 'view', 'exposure'].filter((k) => flag(k)).map((k) => `--${k}=${flag(k)}`);
 
 const code = await new Promise((resolve) => {
   const p = spawn(blender, ['-b', '-P', path.resolve(scene), '--', `--out=${framesDir}`, ...pass], {
@@ -50,7 +50,7 @@ if (code !== 0) { console.error(`Blender exited with code ${code}`); process.exi
 if (stills) {
   const n = readdirSync(framesDir).filter((f) => /^f\d{5}\.png$/.test(f)).length;
   const cols = Math.min(n, 6), rows = Math.ceil(n / cols);
-  spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(framesDir, 'f%05d.png'), '-vf', `scale=320:-2,tile=${cols}x${rows}`, '-frames:v', '1', path.join(framesDir, 'sheet.png')]);
+  spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(framesDir, 'f%05d.png'), '-vf', `${flag('saturation') ? `eq=saturation=${flag('saturation')},` : ''}scale=320:-2,tile=${cols}x${rows}`, '-frames:v', '1', path.join(framesDir, 'sheet.png')]);
   console.log(`Stills: ${framesDir}  (sheet.png)`);
 } else {
   let captions = flag('captions');
@@ -60,7 +60,7 @@ if (stills) {
     if (r.status !== 0) process.exit(1);
     captions = ass;
   }
-  const enc = ['--fps=' + flag('fps', '30'), ...(flag('audio') ? [`--audio=${path.resolve(flag('audio'))}`] : []), ...(captions ? [`--captions=${path.resolve(captions)}`] : [])];
+  const enc = ['--fps=' + flag('fps', '30'), ...(flag('audio') ? [`--audio=${path.resolve(flag('audio'))}`] : []), ...(captions ? [`--captions=${path.resolve(captions)}`] : []), ...(flag('saturation') ? [`--saturation=${flag('saturation')}`] : [])];
   const r = spawnSync('node', [path.join(here, 'encode.mjs'), framesDir, path.resolve(out), ...enc], { stdio: 'inherit' });
   await rm(framesDir, { recursive: true, force: true });
   process.exit(r.status ?? 1);

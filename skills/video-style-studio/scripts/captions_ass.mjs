@@ -2,7 +2,7 @@
 // Three.js scenes can still draw captions in HTML). Same chunking as lib/core.js wordCaptions().
 // Usage: node captions_ass.mjs <timings.json> <out.ass> [--style=word|phrase] [--size=1080x1920]
 //   word   : one word at a time, heavy font, thick outline, pop-in (fast Shorts, e.g. Rick's Clips)
-//   phrase : 2-3 word phrases, bold, thin outline + shadow, low in frame (explainers, e.g. Zack D. Films)
+//   phrase : 2-word phrases, bold, thin outline + shadow, 78% down (explainers; sized and timed from measured Zack D. Films)
 import { readFile, writeFile } from 'node:fs/promises';
 
 const args = process.argv.slice(2);
@@ -14,7 +14,7 @@ const [W, H] = flag('size', '1080x1920').split('x').map(Number);
 
 const PRESETS = {
   word: { font: 'Arial Black', size: 0.082, outline: 0.016, shadow: 0.008, y: 0.66, group: 1, maxChars: 99, strip: false, pop: true },
-  phrase: { font: 'Segoe UI', size: 0.1, outline: 0.0055, shadow: 0.006, y: 0.78, group: 3, maxChars: 22, strip: true, pop: true },
+  phrase: { font: 'Segoe UI', size: 0.074, outline: 0.0055, shadow: 0.006, y: 0.78, group: 2, maxChars: 22, strip: true, pop: true },
 };
 const P = PRESETS[style];
 if (!P) { console.error(`Unknown style "${style}" (word | phrase)`); process.exit(1); }

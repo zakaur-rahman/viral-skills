@@ -65,6 +65,7 @@ node <skill-dir>/scripts/render_blender.mjs video/<slug>/scene.py video/<slug>/d
 
 - `--captions=word|phrase` burns in captions built from `timings.json`, matching the Three.js caption styles.
 - `--view=Standard` gives saturated colour (bright Shorts look, e.g. Zack D. Films). The default, AgX, is softer and more cinematic.
+- `--exposure=<stops>` and `--saturation=<x>` set the grade. Match the style's measured brightness and saturation (reverse-video, or `ffmpeg ... signalstats` on stills): Zack D. Films is `--view=Standard --exposure=-0.85 --saturation=1.35`. Saturation is applied when encoding (and to the stills sheet), under the captions.
 - `--engine=CYCLES` is the physically accurate path tracer. Its GPU (OptiX or CUDA) is turned on automatically.
 
 Humans:
