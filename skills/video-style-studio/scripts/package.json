@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node render_video.mjs ../templates/scene.html selftest.mp4 2 30 540 960 && node mix_audio.mjs test-audio"
+    "test": "node render_video.mjs ../templates/scene.html selftest.mp4 2 30 540 960 && node render_video.mjs ../templates/scene.html selftest-stills --frames=0.5,3.6 --size=270x480 && node mix_audio.mjs test-audio"
   },
   "dependencies": {
     "playwright": "^1.50.0"

@@ -3,3 +3,4 @@ node_modules/
 *.wav
 video/
 critique/
+selftest-stills/

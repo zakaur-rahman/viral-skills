@@ -93,7 +93,13 @@ Leave out the story to only save the style.
    - Effects: `whoosh`, `boom`, `impact`, `riser`, `pop`, `click`, `ding`
 
    You can also bring your own music, for example from the YouTube Audio Library or Pixabay Music. Never use commercial songs, because platforms claim or mute them.
-4. **Scene:** a single `index.html` Three.js scene, using CC0 assets (Poly Haven, ambientCG, Quaternius) for realistic styles.
+4. **Scene:** a single `index.html` Three.js scene built on a shared toolkit (`templates/lib/`):
+   - word-timed camera moves
+   - one-word captions
+   - particles
+   - a flat 2D cartoon character rig with 7 expressions
+
+   Realistic styles use CC0 assets (Poly Haven, ambientCG, Quaternius). While iterating, `--frames=` renders a handful of stills in seconds instead of the whole video.
 5. **Render:** `scripts/render_video.mjs` freezes the browser clock and steps it one frame at a time. No dropped frames, however heavy the scene. FFmpeg then encodes an H.264 MP4.
 6. **Critique:** it pulls one frame per second and checks them for clipping, floating feet, frozen poses, lighting drift and cut-off captions. It also checks that no sound effect drowns out the voice. Then it fixes and re-renders, up to 3 passes.
 

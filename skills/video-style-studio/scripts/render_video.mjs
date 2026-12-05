@@ -1,5 +1,7 @@
 // Frame-perfect renderer: serves the scene folder, drives a virtual clock, screenshots every frame, encodes with FFmpeg.
 // Usage: node render_video.mjs <scene/index.html> <out.mp4> [seconds=15] [fps=30] [width=1080] [height=1920] [--audio=file]
+// Stills: node render_video.mjs <scene/index.html> <out-dir> --frames=1,12.5,30 [--size=540x960]
+//   -> out-dir/still_000.png... (in time order) + out-dir/sheet.png, in seconds instead of a full render.
 import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -9,14 +11,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
-const audio = args.find((a) => a.startsWith('--audio='))?.slice('--audio='.length);
+const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const audio = flag('audio');
+const stills = flag('frames')?.split(',').map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 const [scene, outFile, secondsArg = '15', fpsArg = '30', widthArg = '1080', heightArg = '1920'] =
   args.filter((a) => !a.startsWith('--'));
 if (!scene || !outFile) {
   console.error('Usage: node render_video.mjs <scene/index.html> <out.mp4> [seconds] [fps] [width] [height] [--audio=file]');
   process.exit(1);
 }
-const [seconds, fps, width, height] = [secondsArg, fpsArg, widthArg, heightArg].map(Number);
+const [seconds, fps] = [secondsArg, fpsArg].map(Number);
+const [width, height] = (flag('size')?.split('x') ?? [widthArg, heightArg]).map(Number);
 
 // Serve the scene folder over http so GLB/HDRI/texture loads work (file:// blocks them).
 const root = path.dirname(path.resolve(scene));
@@ -94,6 +99,26 @@ try {
   await browser.close();
   server.close();
   process.exit(1);
+}
+
+if (stills) {
+  // The scene contract makes every frame a pure function of time, so jump the clock straight to each moment.
+  const outDir = path.resolve(outFile);
+  await mkdir(outDir, { recursive: true });
+  let now = 0;
+  for (const [i, t] of stills.entries()) {
+    await page.evaluate((d) => window.__step(d), t * 1000 - now);
+    now = t * 1000;
+    await page.screenshot({ path: path.join(outDir, `still_${String(i).padStart(3, '0')}.png`) });
+    console.log(`still_${String(i).padStart(3, '0')}.png = ${t.toFixed(2)} s`);
+  }
+  await browser.close();
+  server.close();
+  await rm(framesDir, { recursive: true, force: true });
+  const cols = Math.min(stills.length, 6), rows = Math.ceil(stills.length / cols);
+  const sheet = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(outDir, 'still_%03d.png'), '-vf', `scale=320:-2,tile=${cols}x${rows}`, '-frames:v', '1', path.join(outDir, 'sheet.png')], { stdio: 'inherit' });
+  console.log(sheet.status === 0 ? `Contact sheet: ${path.join(outDir, 'sheet.png')}` : 'ffmpeg failed to build the contact sheet');
+  process.exit(sheet.status ?? 1);
 }
 
 const totalFrames = Math.ceil(seconds * fps);

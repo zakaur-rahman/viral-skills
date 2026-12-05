@@ -1,0 +1,99 @@
+// Shared scene helpers: maths, seeded randomness, narration timing, camera moves, word captions, particles.
+// Copied into each project as lib/ (see SKILL.md step 3). Everything here is a pure function of time t.
+import * as THREE from 'three';
+
+export const ease = (x) => x * x * (3 - 2 * x);
+export const clamp01 = (x) => Math.min(1, Math.max(0, x));
+export const lerp = (a, b, k) => a + (b - a) * k;
+export const lerp3 = (a, b, k) => [0, 1, 2].map((j) => lerp(a[j], b[j], k));
+/** 0 -> 1 eased over `len` seconds starting at time `at` (e.g. a word's start). */
+export const after = (t, at, len) => ease(clamp01((t - at) / len));
+/** Mouth flap for talking characters. */
+export const talk = (t) => 0.5 + 0.5 * Math.sin(t * 22);
+/** Deterministic camera shake offset. */
+export const shake = (t, a) => Math.sin(t * 47) * a + Math.sin(t * 31) * a * 0.6;
+/** Seeded random generator: Math.random() would make every render different. */
+export const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+export function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+// ---------- narration timing ----------
+const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+/**
+ * Loads timings.json from narrate.mjs. Without it (no narration), uses `fallback` shots ({ from, to, text }),
+ * whose words are spread evenly so captions still work. `length` = video length (last shot holds until then).
+ */
+export async function loadTimings(fallback = [], length) {
+  const res = await fetch('timings.json').catch(() => null);
+  const data = res?.ok ? await res.json() : { shots: fallback, total: fallback.at(-1)?.to ?? 0 };
+  for (const s of data.shots) if (!s.words?.length) { // spread words evenly over the shot
+    const ws = (s.text || '').split(/\s+/).filter(Boolean), d = (s.to - s.from) / Math.max(1, ws.length);
+    s.words = ws.map((w, i) => ({ w, from: s.from + i * d, to: s.from + (i + 1) * d }));
+  }
+  const { shots, total } = data, end = length ?? total;
+  return {
+    shots, total, length: end,
+    /** Start time of the first word in shot i (0-based) that starts with `word`; falls back to the shot start. */
+    wordTime: (i, word) => (shots[i].words.find((x) => norm(x.w).startsWith(norm(word))) ?? { from: shots[i].from }).from,
+    /** Current shot index and its 0-1 progress. The last shot holds until the video length. */
+    shotAt(t) {
+      let i = shots.findIndex((s) => t < s.to); if (i === -1) i = shots.length - 1;
+      const s = shots[i], to = i === shots.length - 1 ? Math.max(s.to, end) : s.to;
+      return { i, p: clamp01((t - s.from) / (to - s.from)) };
+    },
+  };
+}
+
+// ---------- camera ----------
+export function cameraRig(camera) {
+  /** Place the camera: position, target, vertical fov. */
+  const look = (px, py, pz, tx, ty, tz, fov = 50) => { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); camera.fov = fov; camera.updateProjectionMatrix(); };
+  /** Chained moves: keys = [[pos, target], [pos2, target2, weight2], ...]; each weight (0-1) blends toward that key. */
+  const moveCam = (keys, fov = 50) => {
+    let pos = keys[0][0], tgt = keys[0][1];
+    for (const [p2, t2, k] of keys.slice(1)) { pos = lerp3(pos, p2, k); tgt = lerp3(tgt, t2, k); }
+    look(...pos, ...tgt, fov);
+  };
+  return { look, moveCam };
+}
+
+// ---------- captions ----------
+/** One word at a time, popping in, as in fast-paced Shorts. Returns update(t). Style the element in CSS. */
+export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 0.18 } = {}) {
+  const words = shots.flatMap((s) => s.words);
+  return (t) => {
+    let word = null;
+    for (const w of words) if (t >= w.from - 0.02) word = w;
+    const shown = word && t <= word.to + linger ? word : null;
+    if (el.textContent !== (shown?.w ?? '')) el.textContent = shown?.w ?? '';
+    const k = shown ? clamp01((t - shown.from) / pop) : 1;
+    el.style.transform = `scale(${1 + popScale - popScale * ease(k)})`;
+  };
+}
+
+// ---------- particles ----------
+/**
+ * Instanced particles (grains, crumbs, sparks, bubbles). update(fn) calls fn(dummy, seed[5], i) per instance;
+ * set dummy.position / rotation / scale. Pass `random` to share the scene's seeded stream, or `seed` for its own.
+ * Frustum culling is off: three.js caches the bounds from the first frame
+ * and would silently skip particles that later move elsewhere.
+ */
+export function particles(parent, { count, geometry, material, seed = 1, random = seeded(seed) }) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  const r = random, seeds = Array.from({ length: count }, () => [r(), r(), r(), r(), r()]);
+  const d = new THREE.Object3D();
+  return {
+    mesh, seeds,
+    update(fn) {
+      for (let i = 0; i < count; i++) { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.setScalar(1); fn(d, seeds[i], i); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

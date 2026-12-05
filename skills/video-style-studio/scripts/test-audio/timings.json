@@ -1,0 +1,6 @@
+{ "total": 6, "shots": [
+  { "from": 0, "to": 3, "text": "The filter clogs.", "words": [
+    { "w": "The", "from": 0.2, "to": 0.4 }, { "w": "filter", "from": 0.5, "to": 1.0 }, { "w": "clogs.", "from": 1.1, "to": 1.6 } ] },
+  { "from": 3, "to": 6, "text": "It clogs again.", "words": [
+    { "w": "It", "from": 3.1, "to": 3.2 }, { "w": "clogs", "from": 3.3, "to": 3.7 }, { "w": "again.", "from": 3.8, "to": 4.3 } ] }
+] }

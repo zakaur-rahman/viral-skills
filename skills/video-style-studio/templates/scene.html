@@ -1,14 +1,16 @@
 <!DOCTYPE html>
-<!-- Starter scene that follows the render contract (see SKILL.md "Scene contract"). Copy it, then replace the shots. -->
+<!-- Starter scene on the shared toolkit (lib/). Copy this file AND the lib/ folder into video/<slug>/ (see SKILL.md step 3).
+     Pattern: one function per narration line in S[], timed to spoken words with wordTime() + after(). -->
 <html>
 <head>
 <meta charset="utf-8">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
   canvas { display: block; }
-  #caption {
-    position: absolute; left: 6%; right: 6%; bottom: 18%; text-align: center;
-    font: 800 6vw/1.15 system-ui, sans-serif; color: #fff; -webkit-text-stroke: 0.25vw #000;
+  #cap { /* one word at a time, as in fast Shorts; restyle per the style guide */
+    position: absolute; left: 0; right: 0; top: 66%; text-align: center; pointer-events: none;
+    font: 900 8.2vw/1 'Arial Black', 'Segoe UI Black', system-ui, sans-serif; color: #fff;
+    -webkit-text-stroke: 1.6vw #000; paint-order: stroke fill; text-shadow: 0 .8vw 0 rgba(0,0,0,.55);
   }
 </style>
 <script type="importmap">
@@ -19,69 +21,68 @@
 </script>
 </head>
 <body>
-<div id="caption"></div>
+<div id="cap"></div>
 <script type="module">
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { seeded, ease, after, talk, loadTimings, cameraRig, wordCaptions, particles } from './lib/core.js';
+import { createCharacter, placeCharacter, pose } from './lib/cutout-character.js';
 
-// Seeded RNG: Math.random() would make every render different.
-let seed = 42;
-const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-
+const rand = seeded(42); // never Math.random(): renders must be repeatable
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-document.body.appendChild(renderer.domElement);
-
+document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#1b2230');
-scene.fog = new THREE.Fog('#1b2230', 8, 30);
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.4;
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 200);
+const { look, moveCam } = cameraRig(camera);
 
-scene.add(new THREE.HemisphereLight('#bcd3ff', '#20242c', 0.6));
-const key = new THREE.DirectionalLight('#ffd9a8', 2.5);
-key.position.set(4, 8, 5);
-scene.add(key);
+// Set: floor, back wall, warm key light.
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#2a3140' }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -1; scene.add(floor);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), new THREE.MeshStandardMaterial({ color: '#27314a' }));
+wall.position.z = -3; scene.add(wall);
+const key = new THREE.PointLight('#ffd9a6', 12, 12, 1.6); key.position.set(-1, 2.5, 1.5); scene.add(key);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#2a3140' }));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+// Cast: flat 2D cutout characters in the 3D world (see lib/cutout-character.js for options).
+const hero = createCharacter(scene, { suit: '#2fbfb2', patch: '#ff8a2a', hair: '#2b2018', hairStyle: 'swoop' });
+// Particles: frustum culling is already off (moving instances would otherwise vanish).
+const sparks = particles(scene, { count: 150, geometry: new THREE.BoxGeometry(0.02, 0.02, 0.02),
+  material: new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#ffd27a', emissiveIntensity: 0.6 }), random: rand });
 
-const hero = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#e8553f' }));
-hero.position.y = 0.5;
-scene.add(hero);
-for (let i = 0; i < 20; i++) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4 + rand() * 2, 0.4), new THREE.MeshStandardMaterial({ color: '#4a5468' }));
-  b.position.set((rand() - 0.5) * 16, b.geometry.parameters.height / 2, -2 - rand() * 12);
-  scene.add(b);
-}
+// Narration timing: timings.json from narrate.mjs, or these fallback shots when there is no narration.
+const timing = await loadTimings([
+  { from: 0, to: 2, text: 'This is shot one.' },
+  { from: 2, to: 4, text: 'And this is shot two.' },
+]);
+const { wordTime } = timing;
 
-// Shot list: each shot owns a time range, a camera move and a caption.
-const ease = (x) => x * x * (3 - 2 * x);
-const shots = [
-  { from: 0, to: 2, caption: 'This is shot one.', cam: (p) => camera.position.set(0, 1.5, 7 - 2 * p) },   // slow dolly-in
-  { from: 2, to: 4, caption: 'And this is shot two.', cam: (p) => camera.position.set(Math.sin(p) * 4, 2, Math.cos(p) * 4) }, // orbit
+// One function per narration line: p = 0..1 through the shot, t = seconds.
+const S = [
+  // 1. Push in on the hero.
+  (p, t) => { look(0, 0.4, 4.2 - 1.2 * ease(p), 0, 0.2, 0); placeCharacter(hero, 0, 0, 0, pose({ expr: 'smile', floating: false, talk: talk(t) }), t); },
+  // 2. On the word "two": the camera swings round and sparks burst.
+  (p, t) => { const k = after(t, wordTime(1, 'two') - 0.2, 0.6);
+    moveCam([[[0, 0.4, 3], [0, 0.2, 0]], [[1.6, 0.8, 2.4], [0, 0.4, 0], k]]);
+    placeCharacter(hero, 0, 0, 0, pose({ expr: k > 0.5 ? 'shock' : 'smile', floating: false, armL: [-2.4, -2.0], armR: [-0.7, -1.1] }), t);
+    sparks.update((d, [a, b, c]) => { const r = k * (0.3 + a * 1.4); d.position.set(Math.cos(b * 6.3) * r, 0.9 + Math.sin(b * 6.3) * r * 0.6, (c - 0.5) * r); d.rotation.set(t * 3, t * 2, 0); d.scale.setScalar(k > 0 ? 1 : 0.001); }); },
 ];
 
-// With narration, timings.json (made by narrate.mjs) sets each shot's time range and caption.
-const timings = await fetch('timings.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-timings?.shots.forEach((s, i) => shots[i] && Object.assign(shots[i], { from: s.from, to: s.to, caption: s.text }));
-
-const caption = document.getElementById('caption');
+const caption = wordCaptions(document.getElementById('cap'), timing.shots);
 function frame() {
   const t = performance.now() / 1000; // the ONLY time source: the renderer controls it
-  const shot = shots.findLast((s) => t >= s.from) ?? shots[0];
-  const p = ease(Math.min(1, (t - shot.from) / (shot.to - shot.from)));
-  shot.cam(p);
-  camera.lookAt(0, 0.6, 0);
-  hero.rotation.y = t * 1.2;
-  hero.position.y = 0.5 + Math.abs(Math.sin(t * 3)) * 0.3;
-  caption.textContent = shot.caption;
+  const { i, p } = timing.shotAt(t);
+  sparks.mesh.visible = i === 1;
+  S[i](p, t);
+  caption(t);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-
-await document.fonts.ready; // load GLBs / HDRIs / textures here too, before __ready
+await document.fonts.ready; // load GLBs / HDRIs / textures before this point too
 frame();
 window.__ready = true;
 </script>

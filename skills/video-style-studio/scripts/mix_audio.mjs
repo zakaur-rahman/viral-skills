@@ -29,7 +29,17 @@ if (!total) {
 }
 
 // "shot 3" = start of the 3rd shot in timings.json, so cues follow the narration when it changes.
-function when(at) {
+// { "word": "clogs" } = the moment that word is spoken (optionally "shot": N to search one shot, "nth": 2 for a repeat).
+const normWord = (w) => String(w).toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+function wordAt(cue) {
+  const shots = cue.shot ? [timings?.shots[cue.shot - 1]].filter(Boolean) : timings?.shots ?? [];
+  const hits = shots.flatMap((s) => s.words ?? []).filter((w) => normWord(w.w) === normWord(cue.word));
+  const hit = hits[(cue.nth ?? 1) - 1];
+  if (!hit) throw new Error(`Cue word "${cue.word}"${cue.shot ? ` in shot ${cue.shot}` : ''}${cue.nth ? ` (#${cue.nth})` : ''} not found in timings.json words`);
+  return hit.from;
+}
+function when(at, cue) {
+  if (cue.word !== undefined) return wordAt(cue);
   if (typeof at === 'number') return at;
   const n = Number(/^shot\s+(\d+)$/i.exec(String(at))?.[1]);
   const shot = timings?.shots[n - 1];
@@ -99,7 +109,7 @@ for (const [k, cue] of (cues.sfx ?? []).entries()) {
   const sound = SFX[cue.sound] ? SFX[cue.sound](...(d ? [d] : [])) : null;
   const len = d ?? (cue.sound === 'riser' ? 2 : 0);
   // A riser ends at its cue (it builds into the moment); every other sound starts there.
-  const start = when(cue.at) + (cue.offset ?? 0) - (cue.sound === 'riser' ? len : 0);
+  const start = when(cue.at, cue) + (cue.offset ?? 0) - (cue.sound === 'riser' ? len : 0);
   const i = input(sound ? { lavfi: sound } : await source(cue.sound, d, SFX));
   const ms = Math.max(0, Math.round(start * 1000));
   parts.push(`[${i}:a]${norm},volume=${cue.volume ?? 0.8},adelay=${ms}|${ms}[s${k}]`);

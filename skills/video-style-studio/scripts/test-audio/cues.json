@@ -1,3 +1,4 @@
 { "duration": 6, "music": "pulse", "bpm": 120, "sfx": [
   { "at": 0.5, "sound": "whoosh" }, { "at": 2, "sound": "riser" }, { "at": 2, "sound": "boom" },
-  { "at": 3.5, "sound": "impact" }, { "at": 4.2, "sound": "pop" }, { "at": 4.5, "sound": "click" }, { "at": 4.8, "sound": "ding" } ] }
+  { "at": "shot 2", "sound": "impact" }, { "word": "clogs", "sound": "ding" }, { "word": "clogs", "nth": 2, "sound": "pop" },
+  { "word": "again", "shot": 2, "sound": "click" } ] }

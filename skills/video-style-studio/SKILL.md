@@ -65,6 +65,7 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
   "sfx": [
     { "at": "shot 3", "sound": "riser", "duration": 2 },
     { "at": "shot 4", "sound": "boom", "volume": 0.5 },
+    { "word": "clogs", "sound": "ding" },
     { "at": 6.2, "sound": "pop" },
     { "at": "shot 5", "offset": 1.5, "sound": "assets/door.wav" }
   ]
@@ -73,14 +74,31 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
 
 - **music:** a built-in bed, or a file path relative to the project. The beds are `drone` (documentary, calm), `tension` (suspense, heartbeat) and `pulse` (upbeat, uses `bpm`).
 - **sfx sounds:** `whoosh` (cuts and fast moves), `boom` (big reveals), `impact` (hits and crashes), `riser` (builds into a moment, and **ends** on its cue), `pop` (caption or word pop-ins), `click` (UI and counters), `ding` (correct answers and wins). A file path also works.
-- **at:** seconds, or `"shot N"` for the start of shot N in `timings.json`. Prefer `"shot N"`, which stays in sync when the narration changes. `offset` shifts the sound in seconds. `duration` only matters when there is no narration.
+- **When:** `"word": "clogs"` fires the moment that word is spoken. Add `"shot": N` to search one shot only, or `"nth": 2` for the word's second occurrence. You can also use `"at"`: seconds, or `"shot N"` for the start of shot N. Prefer `word` or `shot N`, which stay in sync when the narration changes. `offset` shifts the sound in seconds. `duration` only matters when there is no narration.
 - Put booms and impacts in narration gaps. If one has to sit under speech, keep its volume at 0.5 or below. A good default is one sound effect per cut at most, so it doesn't turn into noise.
 - **The built-in sounds are synthesized**: free, license-free and the same on every render, but plain. For better music, the user can give a track. Free sources are the YouTube Audio Library and Pixabay Music; credit the track in `credits.md` if its license asks for that. **Never use commercial songs**, because platforms claim or mute them.
 - `mix_audio.mjs` fails if the length is wrong or the mix clips. Fix the volumes it names.
 
 ## 3. Build the scene
 
-Start from `<skill-dir>/templates/scene.html`. Copy it to `video/<project-slug>/index.html` and keep its contract, or the render breaks:
+Start from the template and its toolkit: copy `<skill-dir>/templates/scene.html` to `video/<project-slug>/index.html` **and** `<skill-dir>/templates/lib/` to `video/<project-slug>/lib/`. Build with the toolkit rather than re-writing helpers. It already handles the pitfalls below.
+
+- `lib/core.js`:
+  - `loadTimings(fallbackShots, videoLength)`, giving `shots`, `wordTime(i, word)` and `shotAt(t)`
+  - `after(t, at, len)` for moves timed to words
+  - `cameraRig(camera)`, giving `look(...)` and chained `moveCam(...)`
+  - `wordCaptions(el, shots)` for one-word captions
+  - `particles(parent, {...})` for instanced grains, sparks and crumbs, with culling already off
+  - `seeded`, `ease`, `lerp`, `talk`, `shake` and `canvasTex`
+- `lib/cutout-character.js`: the flat 2D cartoon character rig for the "3D sets + 2D characters" styles.
+  - `createCharacter`, `placeCharacter` and `pose`
+  - expressions: `neutral`, `smile`, `smug`, `skeptic`, `shock`, `pain`, `laugh`
+  - extras: shades, sweat, glasses, a headset, and held items (`HELD`, or pass a function)
+  - `floating: false` for characters standing on a floor, `blink: false` for stills and thumbnails
+
+Add new reusable pieces to `lib/` in the project. Keep the scene file for the story: sets, props and one function per shot.
+
+Keep the scene contract, or the render breaks:
 
 - **Time:** all animation is a pure function of `performance.now()/1000`. The renderer controls that clock. Never animate with `setTimeout`, `setInterval` or `Date.now()`.
 - **Randomness:** seeded only, so renders are repeatable.
@@ -103,12 +121,22 @@ What may be copied from a channel and what must be recreated: see "Copy vs. recr
 node <skill-dir>/scripts/render_video.mjs video/<slug>/index.html video/<slug>/demo.mp4 <seconds> <fps> <width> <height> [--audio=video/<slug>/mix.wav]
 ```
 
-Use the resolution from the style guide: 1080×1920 for shorts, 1920×1080 for long-form. Do quick test renders at half size and 15 fps. The script prints scene errors and warns when nothing is animating. Read its output before you look at frames.
+Use the resolution from the style guide: 1080×1920 for shorts, 1920×1080 for long-form. The script prints scene errors and stops at once if the scene crashes. It also fails if nothing animates. Read its output before you look at frames.
+
+**While iterating, render stills instead of video.** They take seconds instead of minutes:
+
+```
+node <skill-dir>/scripts/render_video.mjs video/<slug>/index.html video/<slug>/stills --frames=2,8.5,12,30 --size=540x960
+```
+
+This writes `still_000.png`, `still_001.png`, ... in time order, plus `sheet.png` with all of them. Pick times that land on the beats you changed (a word, a camera move, a reaction), and look at `sheet.png`. Render the full video once the stills are right.
 
 ## 5. Critique loop (mandatory)
 
+Check the stills of each shot while fixing. Then check the final video at one frame per second:
+
 ```
-ffmpeg -loglevel error -i video/<slug>/demo.mp4 -vf "fps=1,scale=540:-1" video/<slug>/critique/f_%03d.jpg
+ffmpeg -loglevel error -i video/<slug>/demo.mp4 -vf "fps=1,scale=180:-1,tile=10x6" -frames:v 1 video/<slug>/critique.png
 ```
 
 Look at every frame. Compare it against the style guide's look and critique checklist, and against the contact sheet if there is one. Check for:
