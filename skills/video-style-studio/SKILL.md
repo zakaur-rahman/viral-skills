@@ -88,7 +88,7 @@ Start from the template and its toolkit: copy `<skill-dir>/templates/scene.html`
   - `loadTimings(fallbackShots, videoLength)`, giving `shots`, `wordTime(i, word)` and `shotAt(t)`
   - `after(t, at, len)` for moves timed to words
   - `cameraRig(camera)`, giving `look(...)` and chained `moveCam(...)`
-  - `wordCaptions(el, shots)` for one-word captions
+  - `wordCaptions(el, shots, { group })` for captions: one word at a time by default, or 2–3 word phrases with `group: 3` (they also split at pauses in the speech)
   - `particles(parent, {...})` for instanced grains, sparks and crumbs, with culling already off
   - `seeded`, `ease`, `lerp`, `talk`, `shake` and `canvasTex`
 - `lib/cutout-character.js`: the flat 2D cartoon character rig for the "3D sets + 2D characters" styles.

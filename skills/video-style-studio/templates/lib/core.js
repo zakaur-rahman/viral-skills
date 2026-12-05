@@ -63,14 +63,28 @@ export function cameraRig(camera) {
 }
 
 // ---------- captions ----------
-/** One word at a time, popping in, as in fast-paced Shorts. Returns update(t). Style the element in CSS. */
-export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 0.18 } = {}) {
-  const words = shots.flatMap((s) => s.words);
+/**
+ * Spoken-word captions, popping in. Returns update(t). Style the element in CSS.
+ * group = 1: one word at a time (fast Shorts). group = 3: short phrases of up to 3 words / maxChars characters,
+ * breaking after punctuation (explainer style). strip = true hides trailing punctuation.
+ */
+export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 0.18, group = 1, maxChars = 18, strip = false } = {}) {
+  const chunks = [];
+  for (const s of shots) {
+    let cur = null;
+    for (const w of s.words) {
+      // Break on size, punctuation, or a pause in the speech (TTS word timings often drop punctuation).
+      const full = cur && (cur.words.length >= group || /[.,!?;:]$/.test(cur.words.at(-1).w) || `${cur.text} ${w.w}`.length > maxChars || w.from - cur.words.at(-1).to > 0.12);
+      if (!cur || full) { cur = { words: [], text: '' }; chunks.push(cur); }
+      cur.words.push(w); cur.text = cur.words.map((x) => x.w).join(' ');
+    }
+  }
+  for (const c of chunks) { c.from = c.words[0].from; c.to = c.words.at(-1).to; if (strip) c.text = c.text.replace(/[.,;:]+$/, ''); }
   return (t) => {
-    let word = null;
-    for (const w of words) if (t >= w.from - 0.02) word = w;
-    const shown = word && t <= word.to + linger ? word : null;
-    if (el.textContent !== (shown?.w ?? '')) el.textContent = shown?.w ?? '';
+    let cur = null;
+    for (const c of chunks) if (t >= c.from - 0.02) cur = c;
+    const shown = cur && t <= cur.to + linger ? cur : null;
+    if (el.textContent !== (shown?.text ?? '')) el.textContent = shown?.text ?? '';
     const k = shown ? clamp01((t - shown.from) / pop) : 1;
     el.style.transform = `scale(${1 + popScale - popScale * ease(k)})`;
   };
