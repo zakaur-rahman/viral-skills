@@ -70,11 +70,11 @@ const BEDS = {
   pulse: (d) => `aevalsrc=exprs='0.7*sin(2*PI*55*mod(t,${B})*(1+2*exp(-35*mod(t,${B}))))*exp(-10*mod(t,${B}))+0.12*(random(5)*2-1)*exp(-80*mod(t+${B / 2},${B}))+0.25*sin(2*PI*55*t)*exp(-5*mod(t+${B / 2},${B}))':d=${d}:s=48000,${fade(d)}`,
 };
 
-// suspense: a cinematic minor progression (strings with tremolo + a plucked low ostinato), synthesised sample by
+// suspense: a cinematic minor progression (strings with tremolo, low swells, a dissonant rub), synthesised sample by
 // sample because chord changes need smooth crossfades that an FFmpeg expression can't do. Audio classifiers hear
 // it as "tense suspense music"; the FFmpeg beds above read as tones or heartbeats.
 function suspenseWav(d) {
-  const sr = 48000, n = Math.ceil(d * sr), beat = 60 / (cues.bpm ?? 100), span = beat * 8;
+  const sr = 48000, n = Math.ceil(d * sr), beat = 60 / (cues.bpm ?? 100), span = beat * 12;
   const hz = (m) => 440 * 2 ** ((m - 69) / 12); // MIDI note -> Hz
   const chords = [[50, 53, 57, 38], [46, 50, 53, 34], [43, 46, 50, 31], [45, 49, 52, 33]]; // Dm Bb Gm A (+ bass)
   const L = new Float32Array(n), R = new Float32Array(n);
@@ -86,7 +86,7 @@ function suspenseWav(d) {
     for (const [k, gain] of [[c, Math.min(1, u / 0.9)], [c - 1, Math.max(0, 1 - u / 1.4)]]) {
       if (k < 0 || gain <= 0) continue;
       for (const [v, m] of chords[k % 4].entries()) {
-        const trem = v < 3 ? 0.7 + 0.3 * Math.sin(2 * Math.PI * 6 * t + v) : 1;
+        const trem = v < 3 ? 0.75 + 0.25 * Math.sin(2 * Math.PI * 7 * t + v) : 1;
         for (const det of [-0.12, 0.12]) { // two detuned saws per note, one per side
           let s = 0;
           const f = hz(m + det);
@@ -96,9 +96,11 @@ function suspenseWav(d) {
         }
       }
     }
-    // ostinato: plucked root on every eighth note
-    const e = t % (beat / 2), root = hz(chords[c % 4][3] + 12);
-    const pluck = 0.16 * (Math.sin(2 * Math.PI * root * t) + 0.4 * Math.sin(4 * Math.PI * root * t)) * Math.exp(-9 * e);
+    // a low swell at each chord change (a steady beat pulse reads as dance music), plus a quiet minor-second rub
+    // above the bass that keeps it uneasy
+    const root = hz(chords[c % 4][3] + 12);
+    const pluck = 0.12 * Math.sin(2 * Math.PI * root * t) * Math.exp(-1.5 * u) * Math.min(1, u / 0.3)
+      + 0.03 * Math.sin(2 * Math.PI * hz(chords[c % 4][3] + 25) * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 0.15 * t));
     lpL += 0.22 * (l - lpL); lpR += 0.22 * (r - lpR); // one-pole low-pass: soft, dark strings
     L[i] = lpL + pluck; R[i] = lpR + pluck;
   }
