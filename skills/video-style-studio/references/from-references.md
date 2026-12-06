@@ -84,6 +84,8 @@ $PY -I <reverse-video>/scripts/compare.py <user-dir>/refs/<slug>/measure/* --out
 
 Read each `summary.md`, then `compare.md`. **STEADY rows are the style** and become targets in the profile: talking %, wpm while talking, longest pause, cuts per minute, shot length, caption words, hold, size and position, brightness, saturation, loudness. **VARIES rows are the topic**: don't make them rules.
 
+When rea-video's description and reverse-video's numbers disagree, the numbers win. Known case: rea-video reported "no music, dense sound effects" for Rick's Clips, but reverse-video heard a tense music bed 97–100% of the time in all 6 references and only 0–7 added effects per video. A quiet bed under a loud voice is easy to miss by ear and by description.
+
 ### A4. Merge into one profile
 
 Copy `<skill-dir>/references/styles/_template.md` to `<user-dir>/styles/<slug>.md` and fill every section with what **holds across the references**. Where they differ, give the range or the most common choice. Everything has to be buildable:
