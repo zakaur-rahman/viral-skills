@@ -75,7 +75,7 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
 }
 ```
 
-- **music:** a built-in bed, or a file path relative to the project. The beds are `drone` (documentary, calm), `tension` (suspense, heartbeat) and `pulse` (upbeat, uses `bpm`).
+- **music:** a built-in bed, or a file path relative to the project. The beds are `suspense` (cinematic minor strings with a plucked ostinato, uses `bpm`; the one audio classifiers hear as real music, so use it for explainers), `drone` (documentary, calm), `tension` (heartbeat and dark drone; reads as sound effects, not music) and `pulse` (upbeat, uses `bpm`).
 - **sfx sounds:** `whoosh` (cuts and fast moves), `boom` (big reveals), `impact` (hits and crashes), `riser` (builds into a moment, and **ends** on its cue), `pop` (caption or word pop-ins), `click` (UI and counters), `ding` (correct answers and wins). A file path also works.
 - **When:** `"word": "clogs"` fires the moment that word is spoken. Add `"shot": N` to search one shot only, or `"nth": 2` for the word's second occurrence. You can also use `"at"`: seconds, or `"shot N"` for the start of shot N. Prefer `word` or `shot N`, which stay in sync when the narration changes. `offset` shifts the sound in seconds. `duration` only matters when there is no narration.
 - Put booms and impacts in narration gaps. If one has to sit under speech, keep its volume at 0.5 or below. A good default is one sound effect per cut at most, so it doesn't turn into noise. Match the style's measured effect count: many explainer channels use only 1–5 per video and let the music carry the mood.

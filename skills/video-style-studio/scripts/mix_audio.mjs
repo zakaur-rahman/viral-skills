@@ -4,7 +4,8 @@
 // Reads <project-dir>/cues.json, plus timings.json and narration.wav when present. See SKILL.md "Music & sound effects".
 // Built-in sounds are synthesised by FFmpeg (no downloads, no licences); any entry can also be a file path instead.
 import { spawnSync } from 'node:child_process';
-import { readFile, access } from 'node:fs/promises';
+import { readFile, writeFile, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const dir = process.argv[2];
@@ -68,6 +69,55 @@ const BEDS = {
   // upbeat: kick on the beat, hat and bass on the off-beat, at cues.bpm
   pulse: (d) => `aevalsrc=exprs='0.7*sin(2*PI*55*mod(t,${B})*(1+2*exp(-35*mod(t,${B}))))*exp(-10*mod(t,${B}))+0.12*(random(5)*2-1)*exp(-80*mod(t+${B / 2},${B}))+0.25*sin(2*PI*55*t)*exp(-5*mod(t+${B / 2},${B}))':d=${d}:s=48000,${fade(d)}`,
 };
+
+// suspense: a cinematic minor progression (strings with tremolo + a plucked low ostinato), synthesised sample by
+// sample because chord changes need smooth crossfades that an FFmpeg expression can't do. Audio classifiers hear
+// it as "tense suspense music"; the FFmpeg beds above read as tones or heartbeats.
+function suspenseWav(d) {
+  const sr = 48000, n = Math.ceil(d * sr), beat = 60 / (cues.bpm ?? 100), span = beat * 8;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12); // MIDI note -> Hz
+  const chords = [[50, 53, 57, 38], [46, 50, 53, 34], [43, 46, 50, 31], [45, 49, 52, 33]]; // Dm Bb Gm A (+ bass)
+  const L = new Float32Array(n), R = new Float32Array(n);
+  let lpL = 0, lpR = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, c = Math.floor(t / span), u = t - c * span;
+    let l = 0, r = 0;
+    // current chord fading in, previous one ringing out under it
+    for (const [k, gain] of [[c, Math.min(1, u / 0.9)], [c - 1, Math.max(0, 1 - u / 1.4)]]) {
+      if (k < 0 || gain <= 0) continue;
+      for (const [v, m] of chords[k % 4].entries()) {
+        const trem = v < 3 ? 0.7 + 0.3 * Math.sin(2 * Math.PI * 6 * t + v) : 1;
+        for (const det of [-0.12, 0.12]) { // two detuned saws per note, one per side
+          let s = 0;
+          const f = hz(m + det);
+          for (let h = 1; h <= 6; h++) s += Math.sin(2 * Math.PI * f * h * t) / h;
+          s *= gain * trem * (v < 3 ? 0.05 : 0.07);
+          if (det < 0) l += s; else r += s;
+        }
+      }
+    }
+    // ostinato: plucked root on every eighth note
+    const e = t % (beat / 2), root = hz(chords[c % 4][3] + 12);
+    const pluck = 0.16 * (Math.sin(2 * Math.PI * root * t) + 0.4 * Math.sin(4 * Math.PI * root * t)) * Math.exp(-9 * e);
+    lpL += 0.22 * (l - lpL); lpR += 0.22 * (r - lpR); // one-pole low-pass: soft, dark strings
+    L[i] = lpL + pluck; R[i] = lpR + pluck;
+  }
+  const buf = Buffer.alloc(44 + n * 4);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(sr, 24);
+  buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 4, 40);
+  const peak = Math.max(1e-9, ...[L, R].map((ch) => ch.reduce((a, x) => Math.max(a, Math.abs(x)), 0)));
+  for (let i = 0; i < n; i++) {
+    buf.writeInt16LE(Math.round((L[i] / peak) * 0.8 * 32767), 44 + i * 4);
+    buf.writeInt16LE(Math.round((R[i] / peak) * 0.8 * 32767), 46 + i * 4);
+  }
+  return buf;
+}
+if (cues.music === 'suspense') {
+  const file = path.join(tmpdir(), `vss-suspense-${process.pid}.wav`);
+  await writeFile(file, suspenseWav(total));
+  cues.music = file;
+}
 
 const args = ['-loglevel', 'error', '-y'];
 const parts = []; // filter chains, one per input, each ending in a label
