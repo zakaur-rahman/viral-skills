@@ -69,7 +69,8 @@ export function cameraRig(camera) {
  * group = 1: one word at a time (fast Shorts). group = 3: short phrases of up to 3 words / maxChars characters,
  * breaking after punctuation (explainer style). strip = true hides trailing punctuation.
  */
-export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 0.18, group = 1, maxChars = 18, strip = false } = {}) {
+// highlight: { word: colour } paints those words (matched without case or punctuation), e.g. { drunk: '#ffd400' }.
+export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 0.18, group = 1, maxChars = 18, strip = false, highlight = null } = {}) {
   const chunks = [];
   for (const s of shots) {
     let cur = null;
@@ -85,7 +86,13 @@ export function wordCaptions(el, shots, { linger = 0.35, pop = 0.08, popScale = 
     let cur = null;
     for (const c of chunks) if (t >= c.from - 0.02) cur = c;
     const shown = cur && t <= cur.to + linger ? cur : null;
-    if (el.textContent !== (shown?.text ?? '')) el.textContent = shown?.text ?? '';
+    if (!highlight) { if (el.textContent !== (shown?.text ?? '')) el.textContent = shown?.text ?? ''; }
+    else if (el.dataset.chunk !== String(shown?.from ?? '')) {
+      el.dataset.chunk = String(shown?.from ?? '');
+      const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+      const words = shown ? shown.text.split(' ') : [];
+      el.innerHTML = words.map((w) => { const c = highlight[w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')]; return c ? `<span style="color:${c}">${esc(w)}</span>` : esc(w); }).join(' ');
+    }
     const k = shown ? clamp01((t - shown.from) / pop) : 1;
     el.style.transform = `scale(${1 + popScale - popScale * ease(k)})`;
   };
