@@ -1,5 +1,6 @@
 // Frame-perfect renderer: serves the scene folder, drives a virtual clock, screenshots every frame, encodes with FFmpeg.
 // Usage: node render_video.mjs <scene/index.html> <out.mp4> [seconds=15] [fps=30] [width=1080] [height=1920] [--audio=file]
+// --start=12.5 renders [start, start + seconds): one beat on its own while iterating (audio is trimmed to match).
 // Faster: --workers=3 renders in 3 tabs at once (try 2-4; more stops helping once the GPU is saturated).
 // Stills: node render_video.mjs <scene/index.html> <out-dir> --frames=1,12.5,30 [--size=540x960]
 //   -> out-dir/still_000.png... (in time order) + out-dir/sheet.png, in seconds instead of a full render.
@@ -14,6 +15,7 @@ import path from 'node:path';
 const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const audio = flag('audio');
+const start = Number(flag('start') ?? 0);
 const stills = flag('frames')?.split(',').map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 const [scene, outFile, secondsArg = '15', fpsArg = '30', widthArg = '1080', heightArg = '1920'] =
   args.filter((a) => !a.startsWith('--'));
@@ -146,7 +148,8 @@ let done = 0;
 await Promise.all(Array.from({ length: workers }, async (_, w) => {
   const page = await openPage();
   const from = w * chunk, to = Math.min(totalFrames, from + chunk);
-  if (from > 0) await page.evaluate((ms) => window.__step(ms), (from * 1000) / fps);
+  const skip = start * 1000 + (from * 1000) / fps; // every frame is a pure function of time, so jump straight there
+  if (skip > 0) await page.evaluate((ms) => window.__step(ms), skip);
   for (let i = from; i < to; i++) {
     await page.evaluate(([n, d]) => { for (let k = 0; k < n; k++) window.__step(d); }, [subSteps, dt]);
     await settle(page);
@@ -167,7 +170,7 @@ if (frames.length > 1 && first.equals(last)) {
 }
 
 const ff = ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(framesDir, 'f%05d.jpg')];
-if (audio) ff.push('-i', path.resolve(audio), '-af', 'apad', '-shortest', '-c:a', 'aac', '-b:a', '192k');
+if (audio) ff.push(...(start ? ['-ss', String(start)] : []), '-i', path.resolve(audio), '-af', 'apad', '-shortest', '-c:a', 'aac', '-b:a', '192k');
 ff.push('-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.resolve(outFile));
 const { status } = spawnSync('ffmpeg', ff, { stdio: ['ignore', 'ignore', 'inherit'] });
 await rm(framesDir, { recursive: true, force: true });
