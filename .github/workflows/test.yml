@@ -18,10 +18,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # Renders the 2 s template scene; fails if WebGL, the clock, the ready flag or FFmpeg break.
+      # Renders the 2 s template scene and the zero-asset stage self-test; fails if WebGL, the clock, the ready flag or FFmpeg break.
       - run: npm test
       - name: Check the stills contact sheet exists
         run: test -s selftest-stills/sheet.png
+      - name: Check the zero-asset stage rendered (procedural cast, sets, crowds)
+        run: test -s stage-stills/sheet.png
       - name: Check the MP4 has 60 frames
         run: test "$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nw=1:nk=1 selftest.mp4)" = "60"
       - uses: actions/upload-artifact@v4

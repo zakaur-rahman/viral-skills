@@ -32,7 +32,7 @@ export async function runStage(url = 'timeline.json') {
   const optTex = (p) => (p ? loader.loadAsync(p).catch(() => null) : Promise.resolve(null));
 
   // ---------- timing: shots bind to narration lines; "at" is seconds into the shot or { word, nth } ----------
-  const timing = await loadTimings([], (total) => total + (T.endHold ?? 1));
+  const timing = await loadTimings([], (total) => Math.max(total, ...T.shots.map((s) => s.end_sec ?? 0)) + (T.endHold ?? 1)); // shots with start_sec/end_sec need no narration
   const narr = timing.shots, norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
   const SHOTS = T.shots.map((s, i) => {
     const line = narr[s.line ?? i];
@@ -42,7 +42,7 @@ export async function runStage(url = 'timeline.json') {
   const at = (shot, a, delay = 0) => {
     if (a === undefined || a === null) return shot.from + delay;
     if (typeof a === 'number') return shot.from + a + delay;
-    const hits = shot.words.filter((w) => norm(w.w).startsWith(norm(a.word)));
+    const hits = shot.words.filter((w) => [w.w, ...String(w.w).split(/\s+/)].some((p) => norm(p).startsWith(norm(a.word)))); // TTS can time "In 1932" as one word
     const w = hits[(a.nth ?? 1) - 1];
     if (!w) console.warn(`Word "${a.word}" not in shot ${SHOTS.indexOf(shot) + 1}; using the shot start`);
     return (w?.from ?? shot.from) + (a.offset ?? 0) + delay;
@@ -81,6 +81,25 @@ export async function runStage(url = 'timeline.json') {
   }
   const VOICES = await fetch('voices.json').then((r) => (r.ok ? r.json() : []), () => []); // from scripts/voices.mjs
   const ACTORS = Object.fromEntries(Object.entries(T.cast ?? {}).map(([id, c], k) => [id, { id, def: RIGS[c.spec ? id : c.rig], pup: createPuppet(scene, RIGS[c.spec ? id : c.rig], c.height ?? 1.8), seed: k + 1, shadow: contactShadow(scene) }]));
+
+  // ---------- crowds: background extras per scene, drawn in code with varied looks; they idle, cheer or panic ----------
+  // scenes.<id>.crowd: { n, seed, spec (shared by all, e.g. a uniform), action, expression, x: [a, b], z: [a, b], y, height: [a, b] }
+  // shots[i].crowd: false to hide, or { action, expression, beats, reaction_delay } for this shot
+  const POOL = { outfit: ['shirt', 'coat', 'vest', 'robe', 'tshirt', 'dress'], color: ['#3f6fb5', '#b0402a', '#3f8a4a', '#7a4a8a', '#c9a46a', '#5a6a7a', '#d07a2a', '#2a8a8a'],
+    skin: ['light', 'tan', 'brown', 'dark', 'pale'], hair: ['short', 'long', 'curly', 'bald', 'bun', 'spiky'], hat: ['cap', 'straw', 'top', 'bowler', 'hood', 'fez', 'kepi'], build: ['average', 'thin', 'stout', 'tall', 'big'] };
+  const CROWDS = {};
+  for (const [sid, sc] of Object.entries(T.scenes ?? {})) { const cr = sc.crowd; if (!cr) continue;
+    const ANIMAL_H = { emu: [1.7, 2.0], ostrich: [1.9, 2.2], chicken: [0.7, 0.9], horse: [2.0, 2.3], cow: [1.6, 1.9], pig: [0.9, 1.1], dog: [0.8, 1.0], cat: [0.6, 0.8] };
+    const n = cr.n ?? 8, seed = cr.seed ?? 1, [x0, x1] = cr.x ?? [-2.3, 2.3], [z0, z1] = cr.z ?? [0.25, 0.7], [h0, h1] = cr.height ?? ANIMAL_H[cr.spec?.kind] ?? [1.55, 1.85];
+    CROWDS[sid] = Array.from({ length: n }, (_, k) => { const r = (i) => hash(seed * 97.3 + k * 13.7 + i * 3.1), pick = (arr, i) => arr[Math.floor(r(i) * arr.length)];
+      const animal = cr.spec?.kind && !['human', 'mascot'].includes(cr.spec.kind);
+      const spec = animal ? { ...cr.spec } : { outfit: pick(POOL.outfit, 1), color: pick(POOL.color, 2), skin: pick(POOL.skin, 3), hair: pick(POOL.hair, 4), beard: r(5) > 0.8 ? 'full' : undefined,
+        mustache: r(6) > 0.8 ? 'thin' : undefined, hat: r(7) > 0.45 ? pick(POOL.hat, 8) : undefined, build: pick(POOL.build, 9), ...cr.spec };
+      const id = `${sid}~${k}`, def = makeCharacter(spec), x = x0 + (x1 - x0) * ((k + 0.2 + 0.6 * r(10)) / n);
+      ACTORS[id] = { id, def, pup: createPuppet(scene, def, h0 + (h1 - h0) * r(11)), seed: 100 + k, shadow: contactShadow(scene) };
+      return { id, k, from_pos: [x, cr.y ?? -2.55 + 0.1 * r(12)], z: z0 + (z1 - z0) * r(13), action: cr.action ?? 'idle', expression: cr.expression, facing: cr.facing ?? (x < 0 ? 1 : -1) };
+    });
+  }
 
   // ---------- graphics: labels, bubbles, effects ----------
   function card(t, h, parent = scene, extra = {}) {
@@ -152,7 +171,7 @@ export async function runStage(url = 'timeline.json') {
     const delay = ch.reaction_delay ?? 0;
     let cur = { ...ch };
     for (const b of ch.beats ?? []) if (t >= at(shot, b.at, delay)) cur = { ...cur, ...b, beatStart: at(shot, b.at, delay) };
-    const def = a.def, L = def.arm || 60, legLen = def.leg, s0 = cur.beatStart ?? at(shot, ch.at, delay);
+    const def = a.def, L = def.arm || 60, legLen = def.leg || 40, s0 = cur.beatStart ?? at(shot, ch.at, delay);
     const from = ch.from_pos ?? [0, -2.7], to = cur.to_pos ?? ch.to_pos ?? from;
     const moveStart = at(shot, ch.move_at ?? ch.at, delay), moveEnd = ch.arrive_at !== undefined ? at(shot, ch.arrive_at, delay) : Math.max(moveStart + 0.6, shot.to - 0.3);
     const k = clamp01((t - moveStart) / (moveEnd - moveStart)), moving = (cur.action === 'walk' || cur.action === 'run') && k > 0 && k < 1 && Math.abs(to[0] - from[0]) > 0.01;
@@ -257,6 +276,12 @@ export async function runStage(url = 'timeline.json') {
       a.pup.pose(st); others[ch.id] = { x: st.x };
       if (ch.shadow !== false) a.shadow(st.x, st.y + 0.02, st.z, 0.65, sc.light === 'night' ? 0.7 : 0.5);
     });
+    if (CROWDS[shot.scene_id] && shot.crowd !== false) for (const m of CROWDS[shot.scene_id]) { // extras react a moment apart
+      const a = ACTORS[m.id], ch = { ...m, ...(shot.crowd ?? {}), reaction_delay: (shot.crowd?.reaction_delay ?? 0.35) * hash(m.k * 7.7) };
+      if (ch.action === 'walk' || ch.action === 'run') ch.to_pos = [m.from_pos[0] + (shot.crowd?.dx ?? 0), m.from_pos[1]];
+      const st = actorState(a, ch, shot, t, others); st.tint = new THREE.Color(ch.tint ?? lightFor(sc, t, a.seed, st.x)).multiplyScalar(0.88);
+      a.pup.pose(st); if (ch.shadow !== false) a.shadow(st.x, st.y + 0.02, st.z, 0.55, 0.4);
+    }
     LABELS[i].forEach((l) => { const t0 = at(shot, l.at), until = l.until !== undefined ? at(shot, l.until) : shot.to; if (t < t0 || t > until) return;
       const kk = clamp01((t - t0) / 0.22), s = kk < 1 ? 0.3 + 0.85 * Math.sin(kk * Math.PI * 0.62) / Math.sin(Math.PI * 0.62) : 1;
       const [lx, ly] = l.pos ?? [0, 0.3]; show(l.m, lx, ly, l.hud ? HUD_Z : (l.z ?? 1.3), { s }); });

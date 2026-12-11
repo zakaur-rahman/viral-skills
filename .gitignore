@@ -4,6 +4,7 @@ node_modules/
 video/
 critique/
 selftest-stills/
+stage-stills/
 __pycache__/
 *.pyc
 .venv/

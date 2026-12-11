@@ -40,7 +40,7 @@ export async function loadTimings(fallback = [], length) {
   return {
     shots, total, length: end,
     /** Start time of the first word in shot i (0-based) that starts with `word`; falls back to the shot start. */
-    wordTime: (i, word) => (shots[i].words.find((x) => norm(x.w).startsWith(norm(word))) ?? { from: shots[i].from }).from,
+    wordTime: (i, word) => (shots[i].words.find((x) => [x.w, ...String(x.w).split(/\s+/)].some((p) => norm(p).startsWith(norm(word)))) ?? { from: shots[i].from }).from,
     /** Current shot index and its 0-1 progress. The last shot holds until the video length. */
     shotAt(t) {
       let i = shots.findIndex((s) => t < s.to); if (i === -1) i = shots.length - 1;

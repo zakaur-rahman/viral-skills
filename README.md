@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml"><img src="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg" alt="render test"></a>
-  <img src="https://img.shields.io/badge/version-3.3.0-7c3aed" alt="version 3.3.0">
+  <img src="https://img.shields.io/badge/version-3.4.0-7c3aed" alt="version 3.4.0">
   <img src="https://img.shields.io/badge/Claude%20Code-skill-d97757" alt="Claude Code skill">
   <img src="https://img.shields.io/badge/Google%20Antigravity-skill-4285f4" alt="Google Antigravity skill">
   <img src="https://img.shields.io/badge/license-MIT-16a34a" alt="MIT license">
@@ -133,7 +133,7 @@ Give it your own character sheet and one command rigs every figure:
 ### 🌄 Living backgrounds, from a timeline
 Your painted backgrounds get a depth map, so the camera moves in real 3D while fires flicker, smoke rises, water ripples and birds fly past. A director's `timeline.json` (actions, expressions, eye-lines, camera, effects) plays as a finished short with no per-video code.
 
-**No art? No problem.** Zero-asset mode draws the whole cast (people, animals, the host, props) and 14 kinds of sets (camps, castles, beaches, throne rooms, at day, sunset or night) in code, so a story alone becomes a finished video.
+**No art? No problem.** Zero-asset mode draws the whole cast (people of every build, animals, the host, 34 props), animated crowds and 28 kinds of sets (camps, harbors, arenas, trenches, throne rooms, at day, sunset or night) in code. Anything missing can be described with simple shapes. So a story alone becomes a finished video.
 
 </td>
 </tr>

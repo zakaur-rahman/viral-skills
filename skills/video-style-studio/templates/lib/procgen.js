@@ -3,9 +3,40 @@
 // makeCharacter(spec) -> rig def (body canvas, joints, face, hat, props). Specs are documented in references/stage.md.
 const INK = '#141414', LW = 7;
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-function path(g, fill, pts, close = true) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); }
-function ell(g, fill, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); g.stroke(); }
+const shade = (hex, k) => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex; const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+const TAU = Math.PI * 2;
+// fill the current path, shade its right side (light from the upper left, like the hand-drawn cast), then ink it
+function paint(g, fill, x0, x1, flat = false) {
+  g.fillStyle = fill; g.fill();
+  if (!flat && x1 - x0 > 14) { g.save(); g.clip(); const gr = g.createLinearGradient(x0 + (x1 - x0) * 0.45, 0, x1, 0);
+    gr.addColorStop(0, 'rgba(30,20,60,0)'); gr.addColorStop(1, 'rgba(30,20,60,.26)'); g.fillStyle = gr; g.fillRect(x0 - 4, -2000, x1 - x0 + 8, 6000); g.restore(); }
+  g.stroke();
+}
+function path(g, fill, pts, close = true) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); const xs = pts.map((p) => p[0]); paint(g, fill, Math.min(...xs), Math.max(...xs)); }
+function ell(g, fill, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); const e = Math.max(rx, ry) * Math.abs(Math.sin(rot)) + rx * Math.abs(Math.cos(rot)); paint(g, fill, x - e, x + e); }
+
+/**
+ * Shape language: draw anything from a list of shapes, for objects the presets don't have (a ship, a machine, a sign).
+ * Shapes are in px inside a box; for objects and set pieces the ground is the box's bottom edge.
+ * { rect: [x, y, w, h], round }, { circle: [x, y, r] }, { ellipse: [x, y, rx, ry, rot] }, { poly: [[x, y], ...] },
+ * { line: [[x, y], ...] } (stroke only), { text: "...", at: [x, y], size }; options: fill, stroke ("none" for no ink), width.
+ */
+export function drawShapes(g, shapes, col = (c) => c, flat = false) {
+  g.lineJoin = g.lineCap = 'round';
+  for (const sh of shapes ?? []) {
+    g.save(); g.beginPath(); g.lineWidth = sh.width ?? LW; g.strokeStyle = col(sh.stroke && sh.stroke !== 'none' ? sh.stroke : INK);
+    if (sh.text !== undefined) { g.font = `700 ${sh.size ?? 40}px Fredoka, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col(sh.fill ?? INK); g.fillText(String(sh.text), ...(sh.at ?? [0, 0])); g.restore(); continue; }
+    let x0 = 0, x1 = 0;
+    if (sh.rect) { const [x, y, w, h] = sh.rect; if (sh.round) g.roundRect(x, y, w, h, sh.round); else g.rect(x, y, w, h); [x0, x1] = [x, x + w]; }
+    else if (sh.circle) { const [x, y, r] = sh.circle; g.arc(x, y, r, 0, TAU); [x0, x1] = [x - r, x + r]; }
+    else if (sh.ellipse) { const [x, y, rx, ry, rot = 0] = sh.ellipse; g.ellipse(x, y, rx, ry, rot, 0, TAU); [x0, x1] = [x - rx, x + rx]; }
+    else if (sh.poly || sh.line) { const pts = sh.poly ?? sh.line; pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (sh.poly) g.closePath(); x0 = Math.min(...pts.map((p) => p[0])); x1 = Math.max(...pts.map((p) => p[0])); }
+    const fill = sh.line ? 'none' : sh.fill ?? '#cccccc';
+    if (fill !== 'none') { g.fillStyle = col(fill); g.fill(); if (!flat && !sh.flat && x1 - x0 > 14) { g.save(); g.clip(); const gr = g.createLinearGradient(x0 + (x1 - x0) * 0.45, 0, x1, 0); gr.addColorStop(0, 'rgba(30,20,60,0)'); gr.addColorStop(1, 'rgba(30,20,60,.24)'); g.fillStyle = gr; g.fillRect(x0 - 4, -4000, x1 - x0 + 8, 8000); g.restore(); } }
+    if (sh.stroke !== 'none') g.stroke();
+    g.restore();
+  }
+}
 const SKINS = { light: '#f8c4a0', tan: '#e0a479', brown: '#a86b45', dark: '#6e4429', pale: '#fbd9c2' };
 
 // ---------- hats: drawn around the head (hx, hy, r); everything above the hat line becomes the hat layer ----------
@@ -37,6 +68,15 @@ const HAIR = {
   short: (g, x, y, r, c) => { g.beginPath(); g.arc(x, y - r * 0.05, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); g.quadraticCurveTo(x + r * 0.3, y - r * 0.5, x - r * 0.95, y - r * 0.3); g.closePath(); g.fillStyle = c; g.fill(); g.stroke(); },
   long: (g, x, y, r, c) => { g.beginPath(); g.arc(x, y, r * 1.08, Math.PI * 0.9, Math.PI * 2.1); g.lineTo(x + r * 1.05, y + r * 0.9); g.lineTo(x + r * 0.75, y + r * 0.9); g.lineTo(x + r * 0.8, y - r * 0.3); g.lineTo(x - r * 0.8, y - r * 0.3); g.lineTo(x - r * 0.75, y + r * 0.9); g.lineTo(x - r * 1.05, y + r * 0.9); g.closePath(); g.fillStyle = c; g.fill(); g.stroke(); },
   tufts: (g, x, y, r, c) => { for (const d of [-1, 1]) path(g, c, [[x + d * r * 0.95, y - r * 0.25], [x + d * r * 1.15, y + r * 0.05], [x + d * r * 0.98, y + r * 0.35]]); },
+  spiky: (g, x, y, r, c) => { const pts = [[x - r * 0.98, y - r * 0.1]]; for (let k = 0; k <= 6; k++) { const a = Math.PI * (1.05 + k * 0.15); pts.push([x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35 - r * 0.05], [x + Math.cos(a + 0.075) * r * 0.95, y + Math.sin(a + 0.075) * r * 0.95]); } pts.push([x + r * 0.98, y - r * 0.1]); path(g, c, pts); },
+  curly: (g, x, y, r, c) => { for (let k = 0; k <= 8; k++) { const a = Math.PI * (1.0 + k * 0.125); ell(g, c, x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.3, r * 0.3); } },
+  mohawk: (g, x, y, r, c) => path(g, c, [[x - r * 0.18, y - r * 0.92], [x - r * 0.1, y - r * 1.55], [x + r * 0.05, y - r * 1.3], [x + r * 0.15, y - r * 1.6], [x + r * 0.22, y - r * 0.9]]),
+};
+// hair drawn behind the head
+const HAIR_BACK = {
+  long: (g, x, y, r, c) => path(g, c, [[x - r * 1.08, y - r * 0.2], [x - r * 1.12, y + r * 1.0], [x + r * 1.12, y + r * 1.0], [x + r * 1.08, y - r * 0.2]]),
+  bun: (g, x, y, r, c) => ell(g, c, x - r * 0.15, y - r * 1.05, r * 0.42, r * 0.38),
+  ponytail: (g, x, y, r, c) => path(g, c, [[x - r * 0.8, y - r * 0.6], [x - r * 1.5, y + r * 0.2], [x - r * 1.3, y + r * 0.9], [x - r * 0.95, y + r * 0.1]]),
 };
 
 // ---------- outfits on the bean body (torso centre cx, cy; half sizes rx, ry) ----------
@@ -59,33 +99,55 @@ function outfit(g, o, s, cx, cy, rx, ry) {
 }
 
 // ---------- humans and the host ----------
+// builds: torso half width / half height, head radius, torso centre y (the ground is y 352)
+const BUILDS = { average: [44, 56, 46, 212], thin: [35, 58, 44, 210], stout: [58, 56, 47, 216], tall: [41, 64, 44, 200], big: [62, 66, 49, 206], kid: [37, 42, 52, 240] };
 function human(s) {
-  const W = 300, H = 380, mascot = s.kind === 'mascot', hx = 150, hy = mascot ? 108 : 112, r = mascot ? 54 : 46;
-  const cx = 150, cy = mascot ? 222 : 212, rx = 44, ry = mascot ? 50 : 56;
+  const W = 300, H = 380, mascot = s.kind === 'mascot', o = s.outfit ?? (mascot ? 'tshirt' : 'shirt');
+  const [rx, ry, r, cy] = mascot ? [44, 50, 54, 222] : BUILDS[s.build] ?? BUILDS.average;
+  const hx = 150, cx = 150, hy = mascot ? 108 : Math.round(cy - ry - r * 0.95);
   const c = cv(W, H), g = c.getContext('2d'); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = LW;
-  const skin = SKINS[s.skin] ?? s.skin ?? (mascot ? '#f6c48f' : SKINS.light);
-  outfit(g, s.outfit ?? (mascot ? 'tshirt' : 'shirt'), { ...s, color: s.color ?? (mascot ? '#2fa7a0' : undefined) }, cx, cy, rx, ry);
-  if (s.hair && s.hair !== 'bald' && HAIR[s.hair] && s.hair === 'long') HAIR.long(g, hx, hy, r, s.hairColor ?? '#4a3020');
+  const skin = SKINS[s.skin] ?? s.skin ?? (mascot ? '#f6c48f' : SKINS.light), hairC = s.hairColor ?? (mascot ? '#6b4226' : '#4a3020');
+  outfit(g, o, { ...s, color: s.color ?? (mascot ? '#2fa7a0' : undefined) }, cx, cy, rx, ry);
+  // collar at the neck
+  if (['shirt', 'coat', 'vest'].includes(o)) path(g, s.collar ?? '#f4f1e8', [[cx - r * 0.42, cy - ry * 0.95], [cx, cy - ry * 0.55], [cx + r * 0.42, cy - ry * 0.95]]);
+  if (o === 'uniform') path(g, s.trim ?? '#c83a2a', [[cx - r * 0.45, cy - ry * 1.0], [cx + r * 0.45, cy - ry * 1.0], [cx + r * 0.4, cy - ry * 0.78], [cx - r * 0.4, cy - ry * 0.78]]);
+  if (o === 'uniform' && s.epaulettes !== false) for (const d of [-1, 1]) ell(g, '#e8c04a', cx + d * rx * 0.86, cy - ry * 0.78, 15, 8, d * 0.25);
+  const hair = s.hair ?? (mascot ? null : 'short');
+  if (HAIR_BACK[hair] && hair !== 'bald') HAIR_BACK[hair](g, hx, hy, r, hairC);
+  for (const d of [-1, 1]) ell(g, skin, hx + d * r * 0.97, hy + r * 0.1, r * 0.17, r * 0.24); // ears
   ell(g, skin, hx, hy, r, r); // head
-  if (s.hair && HAIR[s.hair] && s.hair !== 'long') HAIR[s.hair](g, hx, hy, r, s.hairColor ?? '#4a3020');
-  if (mascot) HAIR.tufts(g, hx, hy, r, s.hairColor ?? '#6b4226');
-  // ears (cartoon), cheeks
-  g.fillStyle = 'rgba(240,120,110,.35)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(hx + d * r * 0.55, hy + r * 0.38, r * 0.16, r * 0.1, 0, 0, Math.PI * 2); g.fill(); }
-  if (s.beard) { g.beginPath(); g.moveTo(hx - r * 0.85, hy + r * 0.2); g.quadraticCurveTo(hx, hy + r * (s.beard === 'goatee' ? 1.25 : 1.55), hx + r * 0.85, hy + r * 0.2); g.quadraticCurveTo(hx, hy + r * 0.75, hx - r * 0.85, hy + r * 0.2); g.fillStyle = s.hairColor ?? '#4a3020'; g.fill(); g.stroke(); }
+  const front = ['long', 'bun', 'ponytail'].includes(hair) ? 'short' : hair; // the fringe on top of the head
+  if (HAIR[front] && !(s.hat && ['short', 'spiky', 'mohawk'].includes(front))) HAIR[front](g, hx, hy, r, hairC);
+  if (s.hat && hair && hair !== 'bald') for (const d of [-1, 1]) path(g, hairC, [[hx + d * r * 0.92, hy - r * 0.45], [hx + d * r * 1.02, hy + r * 0.05], [hx + d * r * 0.8, hy - r * 0.1]]); // sideburns under a hat
+  if (mascot) HAIR.tufts(g, hx, hy, r, hairC);
+  g.fillStyle = 'rgba(240,120,110,.35)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(hx + d * r * 0.55, hy + r * 0.38, r * 0.16, r * 0.1, 0, 0, TAU); g.fill(); } // cheeks
+  if (s.beard) { g.beginPath(); g.moveTo(hx - r * 0.85, hy + r * 0.2); g.quadraticCurveTo(hx, hy + r * (s.beard === 'goatee' ? 1.25 : 1.55), hx + r * 0.85, hy + r * 0.2); g.quadraticCurveTo(hx, hy + r * 0.75, hx - r * 0.85, hy + r * 0.2); paint(g, hairC, hx - r * 0.85, hx + r * 0.85); }
+  const nose = s.nose ?? (mascot || s.build === 'kid' ? 'none' : 'button');
+  if (nose === 'button' || nose === 'big') { g.lineWidth = 4; ell(g, shade(skin, 0.9), hx + r * 0.06, hy + r * 0.3, r * (nose === 'big' ? 0.22 : 0.12), r * (nose === 'big' ? 0.17 : 0.09)); g.lineWidth = LW; }
+  else if (nose === 'long') { g.lineWidth = 4; g.beginPath(); g.moveTo(hx + r * 0.02, hy + r * 0.08); g.quadraticCurveTo(hx + r * 0.38, hy + r * 0.42, hx + r * 0.02, hy + r * 0.4); g.stroke(); g.lineWidth = LW; }
   const hat = mascot ? 'roman_helmet' : s.hat;
   if (hat && HATS[hat]) HATS[hat](g, hx, hy, r, s.hatColor, s.plume);
-  // moustache: drawn on an overlay so it sits over the live mouth
+  // over the live face: moustache, glasses
   let overlay = null;
-  if (s.mustache) { overlay = cv(W, H); const o = overlay.getContext('2d'); o.lineJoin = 'round'; o.strokeStyle = INK; o.lineWidth = 5; o.fillStyle = s.hairColor ?? '#6b4226';
-    for (const d of [-1, 1]) { o.beginPath(); o.moveTo(hx, hy + r * 0.38); o.quadraticCurveTo(hx + d * r * 0.4, hy + r * 0.22, hx + d * r * (s.mustache === 'curly' ? 0.85 : 0.6), hy + r * (s.mustache === 'curly' ? 0.2 : 0.5)); o.quadraticCurveTo(hx + d * r * 0.4, hy + r * 0.58, hx, hy + r * 0.48); o.fill(); o.stroke(); } }
-  const eyeR = mascot ? 16 : 12.5;
+  if (s.mustache || s.glasses) { overlay = cv(W, H); const v = overlay.getContext('2d'); v.lineJoin = v.lineCap = 'round'; v.strokeStyle = INK;
+    if (s.mustache) { v.lineWidth = 5; v.fillStyle = hairC; for (const d of [-1, 1]) { v.beginPath(); v.moveTo(hx, hy + r * 0.38); v.quadraticCurveTo(hx + d * r * 0.4, hy + r * 0.22, hx + d * r * (s.mustache === 'curly' ? 0.85 : 0.6), hy + r * (s.mustache === 'curly' ? 0.2 : 0.5)); v.quadraticCurveTo(hx + d * r * 0.4, hy + r * 0.58, hx, hy + r * 0.48); v.fill(); v.stroke(); } }
+    if (s.glasses) { v.lineWidth = 4; for (const d of [-1, 1]) { v.beginPath(); v.arc(hx + d * r * 0.36, hy - r * 0.04, r * 0.3, 0, TAU); v.stroke(); } v.beginPath(); v.moveTo(hx - r * 0.06, hy - r * 0.06); v.lineTo(hx + r * 0.06, hy - r * 0.06); v.stroke(); } }
+  const eyeR = mascot ? 16 : s.build === 'kid' ? 14 : 12.5, hip = cy + ry * 0.82;
   return {
-    size: [W, H], ink: LW, body: c, shoulders: [[cx - rx * 0.86, cy - ry * 0.75], [cx + rx * 0.86, cy - ry * 0.75]], hips: [[cx - 12, cy + ry * 0.82], [cx + 12, cy + ry * 0.82]],
-    arm: mascot ? 70 : 78, leg: Math.round((352 - (cy + ry * 0.82)) * 1.12), footY: 352,
-    face: { blank: c, skin, eyes: [[hx - r * 0.36, hy - r * 0.02, eyeR], [hx + r * 0.36, hy - r * 0.06, eyeR * 0.96]], mouth: [hx + 2, hy + r * 0.55, mascot ? 40 : 30], overlay },
+    size: [W, H], ink: LW, body: c, shoulders: [[cx - rx * 0.86, cy - ry * 0.75], [cx + rx * 0.86, cy - ry * 0.75]], hips: [[cx - 12, hip], [cx + 12, hip]],
+    arm: mascot ? 70 : Math.round(Math.min(90, Math.max(58, ry * 1.38))), leg: Math.round((352 - hip) * 1.12), footY: 352, hands: s.gloves ? 'glove' : 'dot',
+    face: { blank: c, skin, eyes: [[hx - r * 0.36, hy - r * 0.02, eyeR], [hx + r * 0.36, hy - r * 0.06, eyeR * 0.96]], mouth: [hx + 2, hy + r * 0.62, mascot ? 40 : 30], overlay, lashes: s.lashes ?? o === 'dress' },
     hat: hat && HATS[hat] ? { line: Math.round(hy - r * 0.5 + (hat === 'turban' ? 0 : 4)), pivot: [hx, Math.round(hy - r * 0.5)] } : undefined,
-    mouth: [hx + 2, hy + r * 0.55],
+    mouth: [hx + 2, hy + r * 0.62],
   };
+}
+
+// ---------- objects: anything drawn with the shape language, moved and acted like a character (a ship, a cart, a talking cannon) ----------
+function object(s) {
+  const [w, h] = s.size ?? [300, 200], c = cv(w, h + 6), g = c.getContext('2d'); drawShapes(g, s.shapes);
+  const def = { size: [w, h + 6], ink: LW, body: c, shoulders: [[w / 2, h / 2], [w / 2, h / 2]], hips: [[w / 2, h], [w / 2, h]], arm: 0, leg: 0, footY: h, mouth: s.mouth };
+  if (s.eyes) def.face = { blank: c, skin: s.skin ?? '#cccccc', eyes: s.eyes, mouth: s.mouth ?? null };
+  return def;
 }
 
 // ---------- animals: birds (two legs, knees backward) and four-legged animals ----------
@@ -151,15 +213,35 @@ const PROPS = {
   bottle: () => { const c = cv(60, 130), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#3f8a4a', [[18, 50], [24, 34], [24, 8], [36, 8], [36, 34], [42, 50], [42, 124], [18, 124]]); g.fillStyle = '#f3e6c4'; g.fillRect(20, 70, 20, 26); return { img: c, grip: [30, 100], rest: 0 }; },
   telescope: () => { const c = cv(170, 44), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#b8863b', [[10, 14], [90, 16], [90, 30], [10, 32]]); path(g, '#8a6428', [[90, 12], [165, 10], [165, 34], [90, 32]]); return { img: c, grip: [40, 23], rest: 0 }; },
   pitchfork: () => { const c = cv(70, 290), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a5a2a', [[31, 286], [31, 60], [39, 60], [39, 286]]); g.lineWidth = 6; g.beginPath(); for (const x of [14, 35, 56]) { g.moveTo(x, 6); g.lineTo(x, 60); } g.moveTo(14, 60); g.lineTo(56, 60); g.stroke(); return { img: c, grip: [35, 190], rest: 0 }; },
+  machine_gun: () => { const c = cv(270, 90), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#6b4a2a', [[0, 34], [60, 30], [70, 56], [0, 62]]); path(g, '#3a3d42', [[60, 22], [200, 22], [200, 48], [60, 48]]); g.fillStyle = '#26282c'; g.fillRect(200, 30, 66, 10); g.strokeRect(200, 30, 66, 10); ell(g, '#3a3d42', 120, 14, 30, 12); path(g, '#3a3d42', [[95, 48], [110, 48], [104, 84], [92, 84]]); return { img: c, grip: [62, 44], rest: 0 }; },
+  pistol: () => { const c = cv(110, 70), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#6b4a2a', [[8, 30], [34, 24], [40, 62], [18, 64]]); path(g, '#3a3d42', [[28, 18], [104, 18], [104, 32], [28, 34]]); return { img: c, grip: [24, 42], rest: 0 }; },
+  axe: () => { const c = cv(220, 90), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a5a2a', [[0, 40], [200, 40], [200, 50], [0, 50]]); path(g, '#b9bec6', [[170, 30], [215, 4], [215, 86], [170, 60]]); return { img: c, grip: [40, 45], rest: 0 }; },
+  hammer: () => { const c = cv(160, 80), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a5a2a', [[0, 35], [130, 35], [130, 45], [0, 45]]); path(g, '#5a5d62', [[120, 8], [150, 8], [150, 72], [120, 72]]); return { img: c, grip: [30, 40], rest: 0 }; },
+  book: () => { const c = cv(100, 80), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a2a2a', [[14, 8], [92, 8], [92, 72], [14, 72]]); g.fillStyle = '#f3e6c4'; g.fillRect(84, 12, 6, 56); g.fillStyle = '#e8c04a'; g.fillRect(34, 30, 40, 8); return { img: c, grip: [16, 40], rest: 0 }; },
+  lantern: () => { const c = cv(70, 120), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; g.beginPath(); g.arc(35, 18, 14, Math.PI, 0); g.stroke(); path(g, '#3a3d42', [[14, 28], [56, 28], [52, 40], [18, 40]]); path(g, '#ffd27a', [[18, 40], [52, 40], [52, 96], [18, 96]]); path(g, '#3a3d42', [[14, 96], [56, 96], [56, 108], [14, 108]]); return { img: c, grip: [35, 8], rest: Math.PI / 2 }; },
+  umbrella: () => { const c = cv(200, 240), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; g.beginPath(); g.moveTo(10, 90); g.quadraticCurveTo(100, -20, 190, 90); g.closePath(); paint(g, '#2a6ac8', 10, 190); path(g, '#3a3a3a', [[97, 90], [103, 90], [103, 220], [97, 220]]); g.beginPath(); g.arc(88, 220, 12, 0, Math.PI); g.stroke(); return { img: c, grip: [100, 200], rest: -Math.PI / 2 }; },
+  cane: () => { const c = cv(60, 230), g = c.getContext('2d'); g.lineWidth = 9; g.strokeStyle = INK; g.beginPath(); g.moveTo(40, 226); g.lineTo(40, 30); g.arc(24, 30, 16, 0, Math.PI, true); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#6b4a2a'; g.stroke(); return { img: c, grip: [40, 40], rest: -Math.PI / 2 }; },
+  megaphone: () => { const c = cv(150, 90), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#e8d24a', [[20, 34], [140, 6], [140, 84], [20, 56]]); path(g, '#3a3a3a', [[6, 34], [22, 34], [22, 56], [6, 56]]); return { img: c, grip: [14, 45], rest: 0 }; },
+  bread: () => { const c = cv(120, 60), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; ell(g, '#d9a050', 60, 30, 54, 22); g.lineWidth = 3; for (const x of [40, 60, 80]) { g.beginPath(); g.moveTo(x - 6, 18); g.lineTo(x + 6, 40); g.stroke(); } return { img: c, grip: [14, 30], rest: 0 }; },
+  fish: () => { const c = cv(140, 70), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#7aa8c8', [[100, 35], [130, 10], [130, 60]]); ell(g, '#8ab8d8', 60, 35, 50, 24); g.fillStyle = INK; g.beginPath(); g.arc(30, 30, 4, 0, TAU); g.fill(); return { img: c, grip: [110, 35], rest: Math.PI }; },
+  shovel: () => { const c = cv(260, 70), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a5a2a', [[0, 30], [200, 30], [200, 40], [0, 40]]); path(g, '#8d939c', [[196, 12], [250, 16], [256, 35], [250, 54], [196, 58]]); return { img: c, grip: [60, 35], rest: 0 }; },
+  broom: () => { const c = cv(260, 80), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#8a5a2a', [[0, 36], [190, 36], [190, 44], [0, 44]]); path(g, '#e2c172', [[186, 26], [256, 6], [256, 74], [186, 54]]); return { img: c, grip: [60, 40], rest: 0 }; },
+  bucket: () => { const c = cv(90, 110), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; g.beginPath(); g.arc(45, 40, 34, Math.PI, 0); g.stroke(); path(g, '#8d939c', [[12, 40], [78, 40], [70, 104], [20, 104]]); return { img: c, grip: [45, 8], rest: Math.PI / 2 }; },
+  trumpet: () => { const c = cv(160, 70), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#e8c04a', [[10, 30], [110, 30], [150, 8], [150, 62], [110, 40], [10, 40]]); return { img: c, grip: [40, 35], rest: 0 }; },
+  map: () => { const c = cv(130, 100), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#f3e6c4', [[10, 10], [120, 10], [120, 90], [10, 90]]); g.strokeStyle = '#b0402a'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(26, 74); g.quadraticCurveTo(60, 20, 96, 40); g.stroke(); g.setLineDash([]); g.lineWidth = 6; g.beginPath(); g.moveTo(90, 32); g.lineTo(102, 46); g.moveTo(102, 32); g.lineTo(90, 46); g.stroke(); return { img: c, grip: [12, 50], rest: 0 }; },
+  phone: () => { const c = cv(50, 90), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; g.beginPath(); g.roundRect(6, 6, 38, 78, 8); paint(g, '#2a2d33', 6, 44); g.fillStyle = '#7ac8f0'; g.fillRect(12, 14, 26, 56); return { img: c, grip: [25, 60], rest: -Math.PI / 2 }; },
+  coin: () => { const c = cv(50, 50), g = c.getContext('2d'); g.lineWidth = 4; g.strokeStyle = INK; ell(g, '#f2c230', 25, 25, 18, 18); return { img: c, grip: [25, 25], rest: 0 }; },
+  // anything else: { "name": "custom", "as": "radio", "size": [w, h], "shapes": [...], "grip": [x, y], "rest": 0 }
+  custom: (o = {}) => { const [w, h] = o.size ?? [100, 100], c = cv(w, h); drawShapes(c.getContext('2d'), o.shapes); return { img: c, grip: o.grip ?? [w * 0.2, h / 2], rest: o.rest ?? 0 }; },
   sign: (o = {}) => { const c = cv(180, 190), g = c.getContext('2d'); g.lineWidth = 5; g.strokeStyle = INK; path(g, '#7a5a3a', [[84, 186], [84, 90], [96, 90], [96, 186]]); path(g, '#f3e6c4', [[8, 8], [172, 8], [172, 96], [8, 96]]); g.fillStyle = INK; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText(String(o.text ?? '!'), 90, 64, 150); return { img: c, grip: [90, 160], rest: 0 }; },
 };
 
-/** spec -> puppet rig. spec.kind: human (default) | mascot | an animal name (emu, chicken, horse, dog...); props: [names or {name, ...options}] */
+/** spec -> puppet rig. spec.kind: human (default) | mascot | object (shapes) | an animal (emu, chicken, horse, dog...); props: [names or {name, ...options}] */
 export function makeCharacter(spec = {}) {
   const a = ANIMALS[spec.kind] ?? ANIMALS[spec.animal];
-  const def = a ? (a.kind === 'bird' ? bird(spec, a) : quad(spec, a)) : human(spec);
+  const def = spec.kind === 'object' ? object(spec) : a ? (a.kind === 'bird' ? bird(spec, a) : quad(spec, a)) : human(spec);
   def.props = {};
   for (const p of spec.props ?? []) { const o = typeof p === 'string' ? { name: p } : p; if (PROPS[o.name]) def.props[o.as ?? o.name] = PROPS[o.name](o); }
   return def;
 }
-export const PROP_NAMES = Object.keys(PROPS), HAT_NAMES = Object.keys(HATS), ANIMAL_NAMES = Object.keys(ANIMALS);
+export const PROP_NAMES = Object.keys(PROPS), HAT_NAMES = Object.keys(HATS), ANIMAL_NAMES = Object.keys(ANIMALS), HAIR_NAMES = [...new Set([...Object.keys(HAIR), ...Object.keys(HAIR_BACK), 'bald'])], BUILD_NAMES = Object.keys(BUILDS);

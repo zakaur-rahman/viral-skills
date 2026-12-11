@@ -77,6 +77,7 @@ function drawFace(g, f, F, t, ink) {
         g.beginPath(); g.moveTo(x - r * 0.86, cut + (e.angled ? side * r * 0.35 : 0)); g.lineTo(x + r * 0.86, cut + (e.angled ? -side * r * 0.35 : 0)); g.stroke();
       }
     }
+    if (f.lashes && !blink && !e.squeeze) { g.lineWidth = Math.max(2, ink * 0.4); for (const k of [0, 1]) { const a = -Math.PI / 2 + side * (0.6 + k * 0.45); g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.3); g.stroke(); } }
     // brows: [inner, outer] raise; inner end is toward the nose
     const [bi, bo] = (i === 1 && e.browR) ? e.browR : e.brow, by = y - r * 1.45, inner = x - side * r * 0.9, outer = x + side * r * 0.9;
     g.lineWidth = ink * 1.1; g.beginPath(); g.moveTo(inner, by - bi); g.lineTo(outer, by - bo); g.stroke();
@@ -125,6 +126,7 @@ export function createPuppet(scene, def, height) {
     const [el, end] = ik(root, target, len * 0.5, len * 0.5, bend);
     g.beginPath(); g.moveTo(...root); g.lineTo(...el); g.lineTo(...end); g.stroke();
     if (hand === 'dot') { g.beginPath(); g.arc(end[0], end[1], ink * 1.25, 0, TAU); g.fill(); }
+    else if (hand === 'glove') { g.save(); g.fillStyle = '#ffffff'; g.lineWidth = ink * 0.6; g.beginPath(); g.arc(end[0], end[1], ink * 2, 0, TAU); g.fill(); g.stroke(); g.restore(); }
     return { el, end, angle: Math.atan2(end[1] - el[1], end[0] - el[0]) };
   }
   function shoe(p, dir, tilt = 0) { g.save(); g.translate(p[0] + dir * ink * 1.2, p[1] - ink * 0.6); g.rotate(tilt); g.beginPath(); g.ellipse(0, 0, ink * 2.6, ink * 1.35, 0, 0, TAU); g.fill(); g.restore(); }
@@ -159,7 +161,7 @@ export function createPuppet(scene, def, height) {
     const foot = (i, t) => Array.isArray(t) ? target([def.hips[i][0], def.footY], t, def.leg, Math.PI / 2) : target(hips[i], t, def.leg, Math.PI / 2);
     // two legs, or four (quadrupeds: legL2/legR2 are the back pair, drawn first); knees bend forward (-1), or
     // backward (+1) for birds, whose visible "knee" is the ankle. Feet: shoe (default), hoof, paw, claw or none.
-    const legKeys = def.hips.length > 2 ? [[2, 'legL2'], [3, 'legR2'], [0, 'legL'], [1, 'legR']] : [[0, 'legL'], [1, 'legR']];
+    const legKeys = !def.leg ? [] : def.hips.length > 2 ? [[2, 'legL2'], [3, 'legR2'], [0, 'legL'], [1, 'legR']] : [[0, 'legL'], [1, 'legR']]; // objects have none
     for (const [i, key] of legKeys) {
       const ft = foot(i, s[key] ?? [0, 0]);
       if (def.legWidth) g.lineWidth = def.legWidth;
@@ -178,7 +180,7 @@ export function createPuppet(scene, def, height) {
       const rest = def.shoulders[i];
       const t = s[key] ?? { angle: Math.PI / 2 + (i === 0 ? 0.25 : -0.25), reach: 0.95 };
       const tgt = Array.isArray(t) ? [sh[0] + t[0], sh[1] + t[1]] : target(sh, t, def.arm, 0);
-      const A = limb(sh, tgt, def.arm, i === 0 ? -1 : 1, s.hold?.[key] ? null : 'dot');
+      const A = limb(sh, tgt, def.arm, i === 0 ? -1 : 1, s.hold?.[key] ? null : def.hands ?? 'dot');
       if (s.hold?.[key]) prop(s.hold[key], A.end, A.angle + (s.holdTilt ?? 0));
       return rest;
     };

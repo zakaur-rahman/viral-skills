@@ -35,7 +35,7 @@ if (!total) {
 const normWord = (w) => String(w).toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 function wordAt(cue) {
   const shots = cue.shot ? [timings?.shots[cue.shot - 1]].filter(Boolean) : timings?.shots ?? [];
-  const hits = shots.flatMap((s) => s.words ?? []).filter((w) => normWord(w.w) === normWord(cue.word));
+  const hits = shots.flatMap((s) => s.words ?? []).filter((w) => [w.w, ...String(w.w).split(/\s+/)].some((p) => normWord(p) === normWord(cue.word))); // TTS can time "In 1932" as one word
   const hit = hits[(cue.nth ?? 1) - 1];
   if (!hit) throw new Error(`Cue word "${cue.word}"${cue.shot ? ` in shot ${cue.shot}` : ''}${cue.nth ? ` (#${cue.nth})` : ''} not found in timings.json words`);
   return hit.from;

@@ -24,7 +24,7 @@
 <div id="cap"></div>
 <script type="module">
 import { runStage } from './lib/stage.js';
-await runStage('timeline.json');
+await runStage(new URLSearchParams(location.search).get('timeline') ?? 'timeline.json');
 </script>
 </body>
 </html>

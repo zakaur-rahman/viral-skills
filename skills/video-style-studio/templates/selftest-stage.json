@@ -1,0 +1,37 @@
+{
+  "fps": 30,
+  "endHold": 0,
+  "scenes": {
+    "harbor": { "set": { "type": "harbor", "time": "day", "pieces": [
+      { "type": "lighthouse", "u": 0.26, "v": 0.43, "s": 0.55 }, { "type": "pier", "u": 0.5, "v": 0.33, "s": 1 },
+      { "type": "custom", "u": 0.74, "v": 0.34, "s": 0.8, "size": [160, 200], "shapes": [
+        { "rect": [20, 60, 120, 140], "fill": "#3f8a4a" }, { "poly": [[0, 70], [80, 0], [160, 70]], "fill": "#e8c04a" }, { "text": "INN", "at": [80, 130], "size": 44, "fill": "#ffffff" } ] } ] } },
+    "camp": { "set": { "type": "camp", "time": "night" }, "crowd": { "n": 10, "seed": 3, "spec": { "outfit": "uniform", "hat": "shako", "color": "#ecebe4" }, "x": [-2.4, 2.4] } },
+    "arena": { "set": "arena", "crowd": { "n": 8, "seed": 5, "action": "cheer" } }
+  },
+  "cast": {
+    "captain": { "spec": { "outfit": "coat", "color": "#1d2a4a", "hat": "bicorne", "mustache": "curly", "build": "stout", "gloves": true, "props": ["telescope"] }, "height": 1.9 },
+    "kid": { "spec": { "build": "kid", "hair": "ponytail", "outfit": "dress", "color": "#d05a8a", "skin": "brown" }, "height": 1.3 },
+    "gunner": { "spec": { "outfit": "uniform", "hat": "pickelhaube", "glasses": true, "props": ["machine_gun"] }, "height": 1.8 },
+    "emu": { "spec": { "kind": "emu" }, "height": 2.0 },
+    "horse": { "spec": { "kind": "horse" }, "height": 2.2 },
+    "ship": { "spec": { "kind": "object", "size": [420, 260], "eyes": [[300, 196, 16], [345, 194, 15]], "mouth": [322, 236, 36], "skin": "#8a5a32", "shapes": [
+      { "poly": [[0, 160], [420, 160], [370, 260], [50, 260]], "fill": "#8a5a32" }, { "rect": [200, 0, 14, 160], "fill": "#6b4a2a" },
+      { "poly": [[90, 20], [200, 20], [200, 150], [70, 150]], "fill": "#f4f1e8" } ] }, "height": 1.6 },
+    "host": { "spec": { "kind": "mascot" }, "height": 2.1 }
+  },
+  "shots": [
+    { "start_sec": 0, "end_sec": 1.5, "scene_id": "harbor", "camera": { "motion": "push_in" },
+      "characters": [
+        { "id": "ship", "from_pos": [-2.8, -1.6], "to_pos": [-0.6, -1.6], "z": 0.3, "action": "walk", "expression": "happy", "talk": true },
+        { "id": "captain", "from_pos": [0.9, -2.7], "action": "point", "look_at": "ship", "expression": "shout" },
+        { "id": "kid", "from_pos": [1.8, -2.8], "action": "wave", "z": 1.1 } ] },
+    { "start_sec": 1.5, "end_sec": 3, "scene_id": "camp", "crowd": { "action": "idle", "beats": [{ "at": 0.6, "action": "panic", "expression": "scared" }] },
+      "characters": [
+        { "id": "gunner", "from_pos": [-0.8, -2.7], "action": "idle", "hold": { "armR": "machine_gun" }, "expression": "angry" },
+        { "id": "emu", "from_pos": [2.6, -2.75], "to_pos": [0.6, -2.75], "action": "run", "expression": "laugh" },
+        { "id": "horse", "from_pos": [-2.8, -2.9], "to_pos": [-1.6, -2.9], "action": "walk", "z": 1.2 } ] },
+    { "start_sec": 3, "end_sec": 4, "scene_id": "arena",
+      "characters": [ { "id": "host", "from_pos": [0, -2.7], "action": "cheer", "expression": "laugh" } ] }
+  ]
+}

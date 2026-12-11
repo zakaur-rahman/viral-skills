@@ -49,31 +49,64 @@ With no character sheets or paintings, describe the cast and the sets and the st
 
 | Key | Values |
 |-----|--------|
-| `kind` | `human` (default), `mascot` (the WobbleRoom host: bronze helmet, red plume, teal shirt), birds `emu`, `ostrich`, `chicken` (backward knees, claws, no arms), four-legged `horse`, `cow`, `pig`, `dog`, `cat` (hooves or paws, a quarter-step gait) |
-| `outfit` | `shirt`, `tshirt`, `coat`, `uniform` (cross belts), `robe`, `toga`, `armor`, `vest`, `dress` |
-| `color`, `trim`, `pants` | outfit colours (hex) |
+| `kind` | `human` (default), `mascot` (the WobbleRoom host: bronze helmet, red plume, teal shirt), birds `emu`, `ostrich`, `chicken` (backward knees, claws, no arms), four-legged `horse`, `cow`, `pig`, `dog`, `cat` (hooves or paws, a quarter-step gait), `object` (shapes, below) |
+| `build` | `average`, `thin`, `stout`, `tall`, `big`, `kid` (big head, short legs) |
+| `outfit` | `shirt`, `tshirt`, `coat`, `uniform` (collar, epaulettes, cross belts), `robe`, `toga`, `armor`, `vest`, `dress` |
+| `color`, `trim`, `pants`, `collar` | outfit colours (hex) |
 | `hat` / `hatColor` / `plume` | `tricorn`, `bicorne`, `shako`, `kepi`, `top`, `crown`, `turban`, `roman_helmet`, `viking`, `fez`, `cap`, `straw`, `pickelhaube`, `bowler`, `hood`, `headband` (hats get secondary motion) |
 | `skin` | `light`, `pale`, `tan`, `brown`, `dark`, or a hex |
-| `hair` / `hairColor` | `short`, `long`, `bald` |
+| `hair` / `hairColor` | `short` (default), `long`, `curly`, `spiky`, `mohawk`, `bun`, `ponytail`, `bald` |
+| `nose` | `button` (default), `big`, `long`, `none` |
 | `beard` | `full`, `goatee` |
 | `mustache` | `thin`, `curly` (drawn over the live mouth) |
-| `cape` / `capeColor`, `belt`, `medals`, `badge` | extras |
-| `props` | names or `{ "name": "flag", "color": "#fff", "as": "white_flag" }`: `mug`, `cup`, `musket`, `sword`, `spear`, `flag`, `torch`, `scroll`, `bag`, `shield`, `staff`, `bottle`, `telescope`, `pitchfork`, `sign` (`text`) |
+| `glasses`, `gloves` (white cartoon hands), `lashes`, `cape` / `capeColor`, `belt`, `medals`, `badge`, `epaulettes: false` | extras |
+| `props` | names or `{ "name": "flag", "color": "#fff", "as": "white_flag" }`: `mug`, `cup`, `musket`, `machine_gun`, `pistol`, `sword`, `spear`, `axe`, `hammer`, `shovel`, `pitchfork`, `broom`, `flag`, `torch`, `lantern`, `scroll`, `map`, `book`, `bag`, `coin`, `shield`, `staff`, `cane`, `umbrella`, `bottle`, `bucket`, `bread`, `fish`, `telescope`, `megaphone`, `trumpet`, `phone`, `sign` (`text`), `custom` (shapes, below) |
 
-Heights: people 1.7-2.0, the host 2.1, emus about 2.0, chickens 0.8, dogs and pigs about 1.0, horses about 2.2.
+Heights: people 1.7-2.0, kids 1.2-1.4, the host 2.1, emus about 2.0, chickens 0.8, dogs and pigs about 1.0, horses about 2.2.
+
+**Anything else: the shape language.** For an object the lists don't have, draw it from shapes in a px box whose bottom edge is the ground:
+- Shapes: `{ "rect": [x, y, w, h], "round": r }`, `{ "circle": [x, y, r] }`, `{ "ellipse": [x, y, rx, ry, rot] }`, `{ "poly": [[x, y], ...] }`, `{ "line": [[x, y], ...] }` (ink only), `{ "text": "INN", "at": [x, y], "size": 40 }`.
+- Options: `fill`, `stroke` (`"none"` for no outline), `width`, `flat` (no shading).
+
+Shapes work in three places:
+- **A character** that moves and acts (a ship sailing in, a cart, a talking cannon): `{ "kind": "object", "size": [w, h], "shapes": [...] }`. Optional `"eyes": [[x, y, r], ...]`, `"mouth": [x, y, w]` and `"skin"` give it a live face that blinks, talks and emotes. `walk` / `run` slide it with a bob.
+- **A prop:** `{ "name": "custom", "as": "radio", "size": [w, h], "shapes": [...], "grip": [x, y], "rest": 0 }`. Draw it with the forearm pointing right; `grip` is where the hand closes.
+- **A set piece:** `{ "type": "custom", "u", "v", "s", "size": [w, h], "shapes": [...] }`.
+
+Use the presets first. They're shaded and tested.
 
 **Sets:** `"scenes": { "<id>": { "set": { "type": "camp", "time": "night", "seed": 2, "pieces": [...] } } }` (or just `"set": "camp"`).
 
-- `type`: `field`, `camp`, `battlefield`, `river_bridge`, `town`, `castle`, `throne_room`, `room`, `tavern`, `beach`, `desert`, `forest`, `snow`, `palace`.
+- `type`:
+  - outdoors: `field`, `farm`, `camp`, `battlefield`, `trenches`, `river_bridge`, `town`, `street` (city skyline), `market`, `village`, `castle`, `palace`, `arena` (packed stands), `graveyard`, `beach`, `harbor`, `ship_deck`, `desert`, `jungle`, `forest`, `mountain`, `snow`, `volcano`
+  - indoors: `throne_room`, `room`, `tavern`, `temple`, `office`
 - `time`: `day`, `sunset`, `night`. This sets the sky (sun, clouds, moon and stars) and the light on the actors. Night lights windows, tents and fires.
 - `seed` varies the clouds, ridges and ground texture.
-- `ground` overrides the floor: `grass`, `sand`, `dirt`, `snow`, `stone`, `mud`.
-- `pieces` replaces the preset layout: `{ "type", "u", "v", "s", "flip" }` in plate coordinates (u 0-1 left to right, v 0-1 bottom to top).
+- `ground` overrides the floor: `grass`, `sand`, `dirt`, `snow`, `stone`, `mud`, `wood`. Indoors, `floor` takes `wood`, `tiles` or `carpet`.
+- `pieces` replaces the preset layout: `{ "type", "u", "v", "s", "flip", "text" }` in plate coordinates (u 0-1 left to right, v 0-1 bottom to top).
   - The horizon is at v 0.39, and actors' feet (y −2.7) are at v 0.29. The default camera sees u 0.22-0.78 and v 0.07-0.73.
   - Put far pieces on the horizon (v 0.39-0.43). Put near pieces (v 0.31-0.38) only at the sides (u < 0.34 or > 0.66), so the middle stays clear for the actors.
-  - Piece types: `tree`, `pine`, `palm`, `bush`, `cactus`, `rock`, `reeds`, `log`, `fence`, `tent`, `house`, `castle`, `palace`, `pyramid`, `bridge`, `well`, `barrel`, `cannon`, `flagpole`, `banner`, `campfire`, `lamp`, `column`, `throne`, `carpet`, `window`, `table`, `shelf`, `boat`, `smoke`.
-  - A `campfire` brings its own glow, smoke and embers. A `lamp` brings a lantern glow.
+  - Piece types:
+    - nature: `tree`, `pine`, `palm`, `jungle_tree`, `bush`, `cactus`, `rock`, `reeds`, `log`, `haystack`, `volcano`
+    - buildings: `tent`, `house`, `hut`, `barn`, `windmill`, `castle`, `palace`, `tower`, `wall`, `gate`, `lighthouse`, `pyramid`, `bridge`, `well`, `stall`
+    - harbor and sea: `ship`, `boat`, `pier`, `rail`, `mast`
+    - objects: `fence`, `barrel`, `crate`, `cart`, `cannon`, `sandbags`, `barbed_wire`, `gravestone`, `statue`, `flagpole`, `banner`, `signpost` (`text`), `campfire`, `lamp`, `smoke`
+    - indoors: `column`, `throne`, `carpet`, `window`, `table`, `shelf`, `desk`, `cabinet`, `painting`
+    - `custom` (shapes)
+  - Some pieces bring their own effects:
+    - `campfire`: glow, smoke and embers
+    - `lamp` and `lighthouse`: a lantern glow
+    - `volcano`: smoke and embers
 - Any living option (`fires`, `smoke`, `birds`, `fireflies`, `light`, `dim`) can be set alongside `set` to override what the set made.
+
+**Crowds:** `"scenes": { "<id>": { "set": ..., "crowd": { "n": 12, "seed": 3, "spec": { "outfit": "uniform", "hat": "shako" }, "action": "idle" } } }`.
+- This adds animated extras behind the actors. Each extra gets a random outfit, colour, skin, hair, hat and build.
+- `spec` fixes looks for all of them: a uniform makes an army, and `{ "kind": "emu" }` makes a flock.
+- Options: `x: [a, b]`, `z: [0.25, 0.7]`, `y`, `height: [a, b]`, `facing`, `expression`.
+- Per shot, `"crowd": { "action": "cheer", "beats": [{ "at": { "word": "fire" }, "action": "panic", "expression": "scared" }] }` changes what they do. Each extra reacts a moment apart (`reaction_delay`, default 0.35 s spread). `"dx": 2` with `walk` marches them. `"crowd": false` hides them.
+- 8-16 extras read as a crowd.
+
+**Shots without narration:** `start_sec` / `end_sec` on every shot plays a timeline with no `timings.json` (`templates/selftest-stage.json` is the CI test). `stage.html?timeline=other.json` plays another timeline file.
 
 **Preview:** opening `index.html` in a browser (from a local server) shows a scrubber with play and pause. It is hidden on export (`?export=true`, or whenever a renderer drives the page).
 
