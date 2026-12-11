@@ -23,6 +23,23 @@ video/<slug>/
   cues.json        sound (mix_audio.mjs format: music sections, sfx on words)
 ```
 
+## One command
+
+```
+node <skill-dir>/scripts/make_short.mjs video/<slug> [--stills] [--size=1080x1920] [--fps=30] [--workers=3]
+```
+
+It runs these steps in order:
+1. **Narration:** `narration.txt` to `narration.wav` and `timings.json`, using the voice in `timeline.json` `"voice": { "name", "rate", "gap", "maxPause", "talk" }`. It re-records only when the text changed.
+2. **Character voices:** `voices.mjs` records the `say` lines.
+3. **Check:** `check_timeline.mjs`. It stops on errors.
+4. **Mix:** sets the length to narration plus `endHold`.
+5. **Stills:** `review/stills.png`, three stills per shot. Use `--stills` to stop here while iterating.
+6. **Render.**
+7. **QA:** frame count, loudness, and `review/contact.png` at one frame per second.
+
+Finished steps are skipped on a rerun.
+
 ## Workflow
 
 1. **Narration.** Write `narration.txt` with one line per shot, then run `narrate.mjs` at the style's pace. Use gap 0, `--max-pause=0.12`, and no commas for fast styles.
@@ -48,12 +65,15 @@ video/<slug>/
    ```
    To find fires and lanterns for glow and smoke, look for bright warm blobs in the plate. Write their positions as normalised `[u, v]` with v from the bottom.
 5. **Timeline.** Write `timeline.json` (format below). Render stills at three points in each shot (`render_video.mjs index.html stills --frames=...`), then fix the staging.
-6. **Sound.** Write `cues.json` from the director's sound sheet:
+6. **Check.** Run `node <skill-dir>/scripts/check_timeline.mjs video/<slug>` (make_short runs it too).
+   - **Errors:** unknown ids, actions or expressions; missing files; word cues that aren't in their line; props a rig doesn't have.
+   - **Warnings:** labels in the caption band, overlaps, characters ending off-frame, feet cut off.
+7. **Sound.** Write `cues.json` from the director's sound sheet:
    - music sections: `pizzicato`, `chase`, `suspense`, or files
    - foley and comedy effects on words: `hooves`, `crickets`, `scratch`, `boom`, `slide`, `splat`, `buzzer`, `gasp`, `choir` and more
 
    Then run `mix_audio.mjs`.
-7. **Render.** Run `render_video.mjs index.html out.mp4 <seconds> 30 1080 1920 --audio=mix.wav --workers=3`. Use `--start=` to render one shot while iterating.
+8. **Render.** Run `render_video.mjs index.html out.mp4 <seconds> 30 1080 1920 --audio=mix.wav --workers=3`. Use `--start=` to render one shot while iterating.
 
 ## timeline.json
 
@@ -136,6 +156,17 @@ Any shot can add `shake: [{ at, intensity, decay }]` and `zoom_punch: [at, ...]`
 | `fall` | tumbles to `land_pos` over `duration` with `arc`, limbs flailing, then kicks |
 
 `beats: [{ at, action, expression, talk, look_at, to_pos }]` change a character mid-shot.
+
+**Characters' own lines:** `say: [{ "at": { "word": "halt" }, "text": "Halt! Halt!", "echo": true, "volume": 0.5 }]`. The voice comes from `cast.<id>.voice` (an edge-tts voice such as `de-DE-ConradNeural`), with optional `rate` and `pitch`.
+- `voices.mjs` records each line and measures its loudness 60 times a second (from the dry voice, so an echo doesn't keep the mouth moving), then adds the clip to `cues.json`.
+- The stage drives that character's mouth from the real loudness, and idle or talking characters gesture on the stressed syllables.
+- Characters with a drawn face still gesture, but their mouth stays as drawn.
+- Lines can overlap the narrator. For a clean line, put it in a pause or let the narrator quote it.
+
+**Secondary motion and contact:**
+- **Hats:** `build_cast.py` finds a hat, helmet or turban above the face and makes it its own layer. It lags the body and overshoots: it sways on walks and bounces, rocks on stops, and pops off the head for a moment on a shock, scare, flinch, panic or fall.
+- **Squash:** bodies squash slightly on each foot contact, more when running.
+- **Purity:** the lag is computed by re-sampling the character's own motion a few hundredths of a second earlier, so frames stay pure functions of time.
 
 The other character fields:
 - **`expression`:** `neutral`, `happy`, `laugh`, `angry`, `shout`, `shock`, `scared`, `pain`, `confused`, `smug` or `drunk`. Each action has a default.

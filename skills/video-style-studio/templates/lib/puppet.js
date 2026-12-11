@@ -31,7 +31,9 @@ export function gait(dist, { leg = 60, stride = leg * 1.1, lift = leg * 0.3, bob
     return [plant + stride * ease(u), -lift * Math.sin(Math.PI * u)];
   });
   const c = dist / stride;
-  return { feet, bob: -bob * Math.abs(Math.cos(Math.PI * 2 * c)), swing: Math.sin(TAU * c), phase: c };
+  // impact: 1 at the moment a foot plants, fading fast (drives squash and stretch on contact)
+  const impact = Math.max(...[0, 0.5].map((off) => { const f = (dist / stride + off) % 1; return Math.exp(-f * 14); }));
+  return { feet, bob: -bob * Math.abs(Math.cos(Math.PI * 2 * c)), swing: Math.sin(TAU * c), phase: c, impact };
 }
 
 // ---------- faces: live eyes, brows and mouth drawn over a blanked face (tools/face_rig.py) ----------
@@ -82,8 +84,10 @@ function drawFace(g, f, F, t, ink) {
   // mouth: talking opens it (a flap with a little jitter), otherwise the expression's shape
   if (f.mouth) {
     const [mx, my, mw] = f.mouth, w = mw * 0.5, talk = F.talk ?? 0;
-    const flap = talk * (0.45 + 0.55 * Math.abs(Math.sin(t * 17 + Math.sin(t * 5.3) * 1.5)));
-    const open = Math.max(e.open, flap) * (F.mouthScale ?? 1), kind = talk > 0.05 ? (e.mouth === 'grit' || e.mouth === 'smile' ? e.mouth : 'open') : e.mouth;
+    // F.open (0..1, from a voice's loudness) drives the mouth directly; otherwise talk flaps it generically
+    const flap = F.open !== undefined ? F.open : talk * (0.45 + 0.55 * Math.abs(Math.sin(t * 17 + Math.sin(t * 5.3) * 1.5)));
+    const speaking = talk > 0.05 || F.open !== undefined;
+    const open = Math.max(e.open, flap) * (F.mouthScale ?? 1), kind = speaking && flap > 0.05 ? (e.mouth === 'grit' || e.mouth === 'smile' ? e.mouth : 'open') : e.mouth;
     g.lineWidth = Math.max(3, ink * 0.55); g.strokeStyle = '#141414';
     if (kind === 'line' || (kind === 'smirk' && open < 0.05)) { g.beginPath(); g.moveTo(mx - w * 0.55, my); g.quadraticCurveTo(mx, my + (kind === 'smirk' ? -2 : 2), mx + w * 0.55, my - (kind === 'smirk' ? 6 : 0)); g.stroke(); }
     else if (kind === 'wavy') { g.beginPath(); g.moveTo(mx - w * 0.6, my); for (let k = 1; k <= 4; k++) g.quadraticCurveTo(mx - w * 0.6 + (k - 0.5) * w * 0.3, my + (k % 2 ? -4 : 4), mx - w * 0.6 + k * w * 0.3, my); g.stroke(); }
@@ -133,7 +137,8 @@ export function createPuppet(scene, def, height) {
    * state: { x, y (world ground point under the hips), z, facing: 1 | -1, lean (rad, whole figure about the hips),
    *   bob (px), body: [dx, dy] (px), armL/armR/legL/legR: target [x, y] in sprite px relative to that joint's rest
    *   position, or { angle, reach } (reach 0..1 of the limb), hold: { armR: 'mug' }, holdTilt, tint, alpha, squash, spin,
-   *   t (time, for blinks and talking), face: { expr, talk 0..1, look [x, y] -1..1, blink } or false for the drawn face }
+   *   t (time, for blinks and talking), face: { expr, talk 0..1, look [x, y] -1..1, blink } or false for the drawn face,
+   *   hatTilt (rad), hatLift (px): the hat layer, when the rig has def.hat = { line, pivot } }
    */
   function pose(s) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
@@ -172,9 +177,14 @@ export function createPuppet(scene, def, height) {
     arm(0, 'armL');
     g.save();
     g.translate(hipC[0] + bdx, hipC[1] + bob + bdy); g.rotate(lean); g.scale(2 - sq, sq); g.translate(-hipC[0], -hipC[1]);
-    const face = def.face && s.face !== false;
-    g.drawImage(face ? def.face.blank : def.body, 0, 0);
+    const face = def.face && s.face !== false, art = face ? def.face.blank : def.body, hat = def.hat;
+    if (hat) { g.save(); g.beginPath(); g.rect(-M, hat.line, w + M * 2, h + M); g.clip(); g.drawImage(art, 0, 0); g.restore(); } // body below the hat line
+    else g.drawImage(art, 0, 0);
     if (face) drawFace(g, def.face, s.face ?? {}, s.t ?? NOW, ink);
+    if (hat) { // the hat: its own layer, tilting about the brim and lifting (secondary motion, the shock pop)
+      g.save(); g.translate(hat.pivot[0], hat.pivot[1] - (s.hatLift ?? 0)); g.rotate(s.hatTilt ?? 0); g.translate(-hat.pivot[0], -hat.pivot[1]);
+      g.beginPath(); g.rect(-M, -M, w + M * 2, hat.line + M + 1); g.clip(); g.drawImage(art, 0, 0); g.restore();
+    }
     g.restore();
     arm(1, 'armR');
     tex.needsUpdate = true;

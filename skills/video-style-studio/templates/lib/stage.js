@@ -72,6 +72,7 @@ export async function runStage(url = 'timeline.json') {
     if (r.face && c.face !== false) def.face = { ...r.face, blank: await img(p(r.face.blank)), overlay: r.face.overlay ? await img(p(r.face.overlay)) : null };
     RIGS[c.rig] = def;
   }
+  const VOICES = await fetch('voices.json').then((r) => (r.ok ? r.json() : []), () => []); // from scripts/voices.mjs
   const ACTORS = Object.fromEntries(Object.entries(T.cast ?? {}).map(([id, c], k) => [id, { id, def: RIGS[c.rig], pup: createPuppet(scene, RIGS[c.rig], c.height ?? 1.8), seed: k + 1, shadow: contactShadow(scene) }]));
 
   // ---------- graphics: labels, bubbles, effects ----------
@@ -157,7 +158,7 @@ export async function runStage(url = 'timeline.json') {
     const seed = a.seed, breathe = 1 + 0.015 * Math.sin(t * 3 + seed), u = t - s0;
     const st = { x, y, z: cur.z ?? 1, facing, squash: breathe, bob: 2 * Math.sin(t * 1.3 + seed), hold: cur.hold ?? {}, t,
       armL: [-8, L * 0.85], armR: [8, L * 0.85], legL: [-6, 0], legR: [8, 0] };
-    if (moving) Object.assign(st, { legL: g.feet[0], legR: g.feet[1], bob: g.bob, lean: run ? 0.2 : 0.05,
+    if (moving) Object.assign(st, { legL: g.feet[0], legR: g.feet[1], bob: g.bob, lean: run ? 0.2 : 0.05, squash: breathe * (1 - (run ? 0.06 : 0.035) * g.impact),
       armL: run ? { angle: Math.PI / 2 + 0.9 * g.swing, reach: 0.72 } : [-10 - L * 0.15 * g.swing, L * 0.85], armR: run ? { angle: Math.PI / 2 - 0.9 * g.swing, reach: 0.72 } : [10 + L * 0.15 * g.swing, L * 0.85] });
     const act = cur.action ?? 'idle', wv = Math.sin(t * 9 + seed);
     if (!moving) switch (act) {
@@ -192,6 +193,11 @@ export async function runStage(url = 'timeline.json') {
     if (act === 'talk' && cur.talk === undefined) talk = 0.85;
     const lookX = target ? Math.sign(target.x - x) * st.facing : moving ? 0.4 : 0;
     st.face = { expr: cur.expression ?? DEFAULT_EXPR[act] ?? 'neutral', talk, look: [lookX, cur.look_up ?? 0], seed };
+    // the character's own recorded line: the mouth follows its loudness, and idle hands gesture on the stresses
+    const si = SHOTS.indexOf(shot);
+    for (const v of VOICES) { if (v.id !== a.id || v.shot !== si) continue; const t0 = at(shot, v.at), k2 = (t - t0) * v.rate;
+      if (k2 >= 0 && k2 < v.env.length) { const o = v.env[Math.floor(k2)]; st.face.open = o; st.face.talk = 1;
+        if (!moving && (act === 'idle' || act === 'talk')) { st.armR = [L * 0.5 + L * 0.2 * o, -L * 0.1 - L * 0.25 * o]; st.bob -= 4 * o; } } }
     if (cur.face === false) st.face = false;
     return st;
   }
@@ -230,6 +236,15 @@ export async function runStage(url = 'timeline.json') {
       const a = ACTORS[ch.id]; if (!a) { console.warn(`Unknown cast id ${ch.id}`); return; }
       if (t < at(shot, ch.enter_at ?? 0) - 1e-6 || (ch.exit_at !== undefined && t > at(shot, ch.exit_at))) return;
       const st = actorState(a, ch, shot, t, others);
+      if (a.def.hat) { // secondary motion: the hat lags the body (sampled a few frames back) and overshoots a little
+        const d = 0.05, S = [1, 2, 3].map((k) => actorState(a, ch, shot, t - k * d, others));
+        const ax = ((st.x - 2 * S[0].x + S[1].x) / (d * d)) * 0.5 + ((S[0].x - 2 * S[1].x + S[2].x) / (d * d)) * 0.3; // world units / s^2
+        const ab = (st.bob - 2 * S[0].bob + S[1].bob) / (d * d); // px / s^2
+        // gains: a walk's start/stop (~2 u/s^2) tips the hat ~0.1 rad; a dance bounce (~330 px/s^2) ~0.08 rad
+        st.hatTilt = Math.max(-0.3, Math.min(0.3, -0.05 * ax * st.facing + 1.2 * ((S[1].lean ?? 0) - (st.lean ?? 0)) + 0.00025 * ab * st.facing));
+        const pop = ['shock', 'scared'].includes(st.face?.expr) ? decay(t, Math.max(...[ch, ...(ch.beats ?? [])].filter((b) => ['shock', 'scared'].includes(b.expression) || ['flinch', 'panic', 'fall'].includes(b.action)).map((b) => at(shot, b.at, ch.reaction_delay ?? 0)).filter((x) => x <= t), -1e9), 7) : 0;
+        st.hatLift = Math.max(0, Math.min(12, -0.006 * ab)) + 16 * pop; // jolts on hard landings; pops off the head on a shock
+      }
       st.tint = ch.tint ?? lightFor(sc, t, a.seed, st.x);
       a.pup.pose(st); others[ch.id] = { x: st.x };
       if (ch.shadow !== false) a.shadow(st.x, st.y + 0.02, st.z, 0.65, sc.light === 'night' ? 0.7 : 0.5);

@@ -171,6 +171,15 @@ def rig(sprite, outdir, name):
     out = {'name': name, 'size': list(sprite.size), 'ink': ink, 'body': 'body.png', 'shoulders': shoulders, 'hips': hips,
            'arm': arm, 'leg': leg, 'footY': round(float(foot_y), 1), 'props': props}
     body_rgba = np.where(body[..., None], a, 0).astype(np.uint8)
+    # hat: whatever sits above the top of the face (skin). It becomes its own layer that lags and pops (secondary motion).
+    ra, ga, ba = (body_rgba[..., c].astype(int) for c in range(3))
+    skin = body & (ra > 200) & (ga > 140) & (ga < 225) & (ba > 100) & (ba < 200) & (ra - ba > 40)
+    sl, sn = ndimage.label(skin)
+    if sn:
+        head = sl == (int(np.argmax(ndimage.sum(skin, sl, range(1, sn + 1)))) + 1); hy, hx = np.nonzero(head)
+        line = int(hy.min()) + 3
+        if body[:line].sum() > 0.25 * head.sum():  # enough art above the face to be a hat/helmet/turban
+            out['hat'] = {'line': line, 'pivot': [round(float(hx.mean()), 1), line]}
     f = face_of(body_rgba)
     out['face_note'] = 'facial hair: drawn face kept' if f == 'hair' else None
     if f == 'hair': f = None
@@ -189,7 +198,7 @@ def main():
     for name, s in zip(names, sprites):
         if name in ('-', 'skip'): continue
         r = rig(s, os.path.join(outdir, name), name)
-        print(f"{name}: arms {len([1 for _ in r['shoulders']]) if r['arm'] else 0}, arm {r['arm']}, leg {r['leg']}, props {list(r['props'])}, face {'live' if 'face' in r else 'drawn'}{' (' + r['face_note'] + ')' if r.get('face_note') else ''}")
+        print(f"{name}: arms {len([1 for _ in r['shoulders']]) if r['arm'] else 0}, arm {r['arm']}, leg {r['leg']}, props {list(r['props'])}, face {'live' if 'face' in r else 'drawn'}{' (' + r['face_note'] + ')' if r.get('face_note') else ''}, hat {'yes' if 'hat' in r else 'no'}")
     assert all(os.path.exists(os.path.join(outdir, n, 'rig.json')) for n in names if n not in ('-', 'skip'))
 
 
