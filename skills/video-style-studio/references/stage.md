@@ -61,8 +61,12 @@ Finished steps are skipped on a rerun.
    If a figure's legs look short or "move from the knee", raise its `hips` (y smaller) and raise `leg` by the same amount.
 4. **Backgrounds.** Crop each plate clean: no UI, watermarks or rounded corners. Make its depth map:
    ```
-   python -I skills/still-to-film/scripts/prep_plate.py <plate.png> --out video/<slug>/assets/plates --name <id> --frame WxH --hd WxH --no-upscale
+   python -I <skill-dir>/scripts/plate.py <plate.png> --out video/<slug>/assets/plates --name <id> --frame WxH --hd 4WxH4
    ```
+   - The plate comes out 4× AI-upscaled, with clean ink lines instead of a soft resize, plus its depth map. About 45 s on a GTX 1650 with CUDA PyTorch.
+   - `plate.py` runs still-to-film's `prep_plate.py`, but keeps full precision on GPUs where fp16 breaks (GTX 16-series, compute capability below 7). Without that the upscale comes out black.
+   - Add `--no-upscale` for the depth map only.
+   - CUDA PyTorch: `uv pip install torch torchvision torchaudio --torch-backend cu124`.
    To find fires and lanterns for glow and smoke, look for bright warm blobs in the plate. Write their positions as normalised `[u, v]` with v from the bottom.
 5. **Timeline.** Write `timeline.json` (format below). Render stills at three points in each shot (`render_video.mjs index.html stills --frames=...`), then fix the staging.
 6. **Check.** Run `node <skill-dir>/scripts/check_timeline.mjs video/<slug>` (make_short runs it too).
