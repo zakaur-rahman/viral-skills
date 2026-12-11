@@ -1,0 +1,166 @@
+# Stage: animated shorts from a JSON timeline
+
+The stage plays a director's timeline (`timeline.json`) as a finished short with no per-video animation code:
+
+- **Living backgrounds:** a painting plus its depth map gives real parallax. Motion inside the frame: water, swaying foliage, breathing fire and lanterns, stars, drifting sky, smoke, embers, fireflies and birds.
+- **Puppets:** the artist's characters with live limbs. Walks keep their feet planted and knees bend forward. Props sit in the hands.
+- **Live faces:** blinking, eye-lines, expressions and talking mouths.
+- **Camera moves, labels, effects:** pop-in labels and speech bubbles; flashes, explosions, smoke and dust.
+- **The host mascot**, and word-timed captions.
+
+Use it for character-driven cartoon shorts, such as comedic history or explainers with actors. Scenes that need custom geometry (a ship sailing in, a machine) still go in a hand-written scene (`templates/scene.html`). A stage timeline and a custom scene can be cut together with FFmpeg.
+
+## Files
+
+```
+video/<slug>/
+  index.html       copy of templates/stage.html
+  lib/             copy of templates/lib/ (stage.js, puppet.js, living.js, core.js)
+  timeline.json    the director's timeline (below)
+  timings.json     from narrate.mjs: shots bind to narration lines, actions to spoken words
+  cast/<name>/     rig.json + body.png (+ face.png, prop_N.png) from scripts/rig/build_cast.py
+  assets/          plates (backgrounds), depth maps, mascot sprites
+  cues.json        sound (mix_audio.mjs format: music sections, sfx on words)
+```
+
+## Workflow
+
+1. **Narration.** Write `narration.txt` with one line per shot, then run `narrate.mjs` at the style's pace. Use gap 0, `--max-pause=0.12`, and no commas for fast styles.
+2. **Cast.** Rig the characters:
+   ```
+   python -I scripts/rig/build_cast.py <sheet.png> video/<slug>/cast --grid 2x4 --names a,b,c,...
+   ```
+   Use `-` for a sheet cell to skip, such as a prop sheet. Read its report for each character:
+   - **arms 0:** the arms are drawn into the art (hands at the mouth). The figure can still walk.
+   - **face live:** eyes and mouth are drawn live.
+   - **face drawn:** the original face is kept. This happens when an eye pokes outside the head, or when facial hair hides the features.
+   - **Gag faces:** for a face that must stay as drawn (spiral eyes on a dizzy character), delete `face` from its `rig.json`.
+3. **Rig check.** Before a new character's first use, render a walk test at a few times, cropped to the legs. Look for:
+   - knees bending forward
+   - the whole leg swinging from the hip
+   - feet planted
+   - feet that reach the ground
+
+   If a figure's legs look short or "move from the knee", raise its `hips` (y smaller) and raise `leg` by the same amount.
+4. **Backgrounds.** Crop each plate clean: no UI, watermarks or rounded corners. Make its depth map:
+   ```
+   python -I skills/still-to-film/scripts/prep_plate.py <plate.png> --out video/<slug>/assets/plates --name <id> --frame WxH --hd WxH --no-upscale
+   ```
+   To find fires and lanterns for glow and smoke, look for bright warm blobs in the plate. Write their positions as normalised `[u, v]` with v from the bottom.
+5. **Timeline.** Write `timeline.json` (format below). Render stills at three points in each shot (`render_video.mjs index.html stills --frames=...`), then fix the staging.
+6. **Sound.** Write `cues.json` from the director's sound sheet:
+   - music sections: `pizzicato`, `chase`, `suspense`, or files
+   - foley and comedy effects on words: `hooves`, `crickets`, `scratch`, `boom`, `slide`, `splat`, `buzzer`, `gasp`, `choir` and more
+
+   Then run `mix_audio.mjs`.
+7. **Render.** Run `render_video.mjs index.html out.mp4 <seconds> 30 1080 1920 --audio=mix.wav --workers=3`. Use `--start=` to render one shot while iterating.
+
+## timeline.json
+
+```json
+{
+  "fps": 30, "bpm": 116, "endHold": 1, "font": "Fredoka", "background": "#0b0f1a",
+  "captions": { "group": 3, "maxChars": 20, "highlight": { "drunk": "#ffd43b", "ditch": "#ff6b6b" } },
+  "scenes": {
+    "camp": { "plate": "assets/bg/camp.png", "depth": "assets/plates/camp_depth.png", "light": "night",
+              "water": [0.55, 0.86], "fires": [[0.39, 0.38, 1.2]], "lanterns": [[0.18, 0.46]], "smoke": [[0.39, 0.41, 1]],
+              "embers": [[0.39, 0.39]], "fireflies": 0, "birds": 0, "sky": null, "sway": true, "dim": 1 },
+    "room": { "color": "#2bb5a6" }
+  },
+  "cast": { "scout1": { "rig": "cast/hussar", "height": 1.95 }, "officer": { "rig": "cast/officer", "height": 2.2 } },
+  "mascot": { "place": "corner-left", "height": 1.12, "sprites": { "mind_blown": "assets/mascot/a1.png", "smug": "assets/mascot/b6.png" } },
+  "shots": [
+    {
+      "line": 2, "scene_id": "camp",
+      "camera": { "x": 0.2, "y": -1.6, "z": 7.4, "motion": "push_in", "amount": 0.6,
+                  "shake": [{ "at": { "word": "fired" }, "intensity": 0.06 }], "zoom_punch": [{ "word": "no" }] },
+      "mascot_expression": "smug", "mascot_place": "corner-left",
+      "characters": [
+        { "id": "scout1", "from_pos": [0.4, -2.75], "z": 1.05, "action": "dance", "hold": { "armR": "prop_1" }, "look_at": "scout2",
+          "beats": [{ "at": { "word": "said" }, "action": "point", "expression": "shout", "talk": [[{ "word": "no" }, 0.5]], "look_at": "foot1" }] },
+        { "id": "foot1", "from_pos": [-2.8, -2.9], "to_pos": [-1.0, -2.9], "z": 1.35, "action": "walk",
+          "at": { "word": "foot" }, "arrive_at": { "word": "demanded" }, "reaction_delay": 0.2,
+          "beats": [{ "at": { "word": "demanded" }, "action": "talk", "expression": "angry" }, { "at": { "word": "no" }, "action": "flinch" }] }
+      ],
+      "labels": [{ "text": "NO!", "style": "bubble", "bg": "#ff4b3e", "color": "#fff", "at": { "word": "no" }, "pos": [0.5, -0.6], "size": 0.6 }],
+      "fx": [{ "type": "explosion", "at": { "word": "fired" }, "pos": [1.2, 0.2], "size": 1.2 }]
+    }
+  ]
+}
+```
+
+### Time
+
+- `line` binds a shot to a narration line. The shot runs from that line's start to its end, and the last shot holds for `endHold`.
+- `start_sec` / `end_sec` override this for shots without narration.
+- Every `at`, `arrive_at`, `until` and `enter_at` / `exit_at` is either seconds into the shot or `{ "word": "fire", "nth": 2, "offset": -0.1 }`. Word cues keep everything in sync when the narration is regenerated.
+- `reaction_delay` (0.15–0.3 s) shifts a character's cues so reactions stagger: action, a beat, then the reaction.
+
+### Space
+
+- The plate is 12.8 units tall, centred at the origin.
+- The camera sits at z ≈ 7–9.
+- Characters stand on a ground line around y ≈ −2.7 to −3.0 (feet). Use `z` for depth: 0.4 is the back row, 1.4 the front row.
+- **Keep labels below the caption band.** Captions sit 22–30% from the top, so a label at world y ≈ 0 or higher, close to the camera, will collide with them.
+- Mascot places: `corner-left`, `corner-right`, `center`, `hidden`.
+
+### Camera motions
+
+| Motion | What it does |
+|---|---|
+| `push_in`, `pull_out` | dolly by `amount` |
+| `truck_left`, `truck_right` | sideways by `amount` |
+| `whip_pan` | a fast start from the side set by `from_side` |
+| `impact_shake` | constant tremor |
+| `static` | no move |
+
+Any shot can add `shake: [{ at, intensity, decay }]` and `zoom_punch: [at, ...]`. Parallax comes from the depth map whenever the camera moves.
+
+### Actions
+
+| Action | What the puppet does |
+|---|---|
+| `idle` | breathes, shifts weight, arms settle, blinks |
+| `walk`, `run` | from `from_pos` to `to_pos` between `at`/`move_at` and `arrive_at`, feet planted, arms counter-swing |
+| `talk` | mouth flaps, beat gestures with the free arm |
+| `point` | wind-up, then thrusts the arm out |
+| `shrug` | palms up, shoulders up |
+| `punch` | wind-up, strike toward `look_at` |
+| `flinch` | recoils, arms up |
+| `cheer`, `wave` | arms up waving / one arm waving |
+| `dance` | knees pump on the beat (`bpm`) |
+| `drink` | lifts the held prop to the mouth, tips it, leans back |
+| `panic` | runs in tight circles, arms flailing |
+| `cover_ears` | hands to the head |
+| `kneel` | drops and leans in |
+| `fall` | tumbles to `land_pos` over `duration` with `arc`, limbs flailing, then kicks |
+
+`beats: [{ at, action, expression, talk, look_at, to_pos }]` change a character mid-shot.
+
+The other character fields:
+- **`expression`:** `neutral`, `happy`, `laugh`, `angry`, `shout`, `shock`, `scared`, `pain`, `confused`, `smug` or `drunk`. Each action has a default.
+- **`talk`:** `true`, a number, or `[[at, seconds], ...]`.
+- **`look_at`:** a cast id or `[x, y]`. It turns the body when standing and moves the pupils.
+- **`hold`:** `{ "armR": "prop_1" }`, using the prop names from `rig.json`. Extra props can be added under `cast.<id>.props`.
+- **Overrides:** `facing`, `tint` and `face: false`.
+
+### Effects
+
+| Type | Fields |
+|---|---|
+| `flash` | `intensity` |
+| `explosion` | a fireball, dark smoke and debris; also kicks the camera |
+| `smoke`, `dust` | `pos`, `size`, `color` |
+
+### Lighting
+
+A scene's `light` sets the light on the characters:
+- `night`: moonlight, plus a warm flicker near the scene's first fire
+- `day`, `fire` or `interior`
+- any colour
+
+## Limits
+
+- One painting is one camera angle. Pans and pushes stay inside the picture. For another angle, use another plate.
+- Characters are flat cut-outs: they face left or right, not toward the camera or away from it.
+- A held prop is drawn in the hand at the arm's angle. It doesn't swing on its own.
