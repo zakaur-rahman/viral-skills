@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { ease, clamp01, lerp, shake, loadTimings, wordCaptions } from './core.js';
 import { createPuppet, gait, contactShadow, setPuppetTime } from './puppet.js';
 import { livingBackground } from './living.js';
+import { makeCharacter } from './procgen.js';
+import { paintSet } from './sets.js';
 
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const decay = (t, at, rate = 6) => (t >= at ? Math.exp(-(t - at) * rate) : 0);
@@ -50,7 +52,11 @@ export async function runStage(url = 'timeline.json') {
   // ---------- scenes: living plates ----------
   const living = livingBackground(scene, 12.8);
   const SC = {};
-  for (const [id, s] of Object.entries(T.scenes ?? {})) SC[id] = { ...s, map: s.plate ? await tex(s.plate) : null, depthTex: await optTex(s.depth) };
+  const canvasTex = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  for (const [id, s] of Object.entries(T.scenes ?? {})) {
+    if (s.set) { const { plate, depth, ...live } = paintSet(typeof s.set === 'string' ? { type: s.set } : s.set); SC[id] = { ...live, ...s, map: canvasTex(plate, true), depthTex: canvasTex(depth) }; } // drawn in code (lib/sets.js)
+    else SC[id] = { ...s, map: s.plate ? await tex(s.plate) : null, depthTex: await optTex(s.depth) };
+  }
   const LIGHT = { night: 'night', day: '#fff4e2', fire: '#ffd9b0', interior: '#ffe8cf' };
   function lightFor(sc, t, k, x) {
     const l = sc.light ?? 'day';
@@ -61,9 +67,10 @@ export async function runStage(url = 'timeline.json') {
     return new THREE.Color(0.74, 0.78, 0.92).lerp(new THREE.Color(1.0, 0.78, 0.55), warm * f);
   }
 
-  // ---------- cast: rig.json folders (scripts/rig/build_cast.py) ----------
+  // ---------- cast: rig.json folders (scripts/rig/build_cast.py), or a spec drawn in code (lib/procgen.js) ----------
   const RIGS = {};
   for (const [id, c] of Object.entries(T.cast ?? {})) {
+    if (c.spec) { RIGS[id] = makeCharacter(c.spec); continue; }
     if (RIGS[c.rig]) continue;
     const r = await (await fetch(`${c.rig}/rig.json`)).json(), p = (f) => `${c.rig}/${f}`;
     const def = { ...r, body: await img(p(r.body)), props: {} };
@@ -73,7 +80,7 @@ export async function runStage(url = 'timeline.json') {
     RIGS[c.rig] = def;
   }
   const VOICES = await fetch('voices.json').then((r) => (r.ok ? r.json() : []), () => []); // from scripts/voices.mjs
-  const ACTORS = Object.fromEntries(Object.entries(T.cast ?? {}).map(([id, c], k) => [id, { id, def: RIGS[c.rig], pup: createPuppet(scene, RIGS[c.rig], c.height ?? 1.8), seed: k + 1, shadow: contactShadow(scene) }]));
+  const ACTORS = Object.fromEntries(Object.entries(T.cast ?? {}).map(([id, c], k) => [id, { id, def: RIGS[c.spec ? id : c.rig], pup: createPuppet(scene, RIGS[c.spec ? id : c.rig], c.height ?? 1.8), seed: k + 1, shadow: contactShadow(scene) }]));
 
   // ---------- graphics: labels, bubbles, effects ----------
   function card(t, h, parent = scene, extra = {}) {
@@ -158,6 +165,7 @@ export async function runStage(url = 'timeline.json') {
     const seed = a.seed, breathe = 1 + 0.015 * Math.sin(t * 3 + seed), u = t - s0;
     const st = { x, y, z: cur.z ?? 1, facing, squash: breathe, bob: 2 * Math.sin(t * 1.3 + seed), hold: cur.hold ?? {}, t,
       armL: [-8, L * 0.85], armR: [8, L * 0.85], legL: [-6, 0], legR: [8, 0] };
+    if (moving && def.hips.length > 2) { const g2 = gait(Math.hypot(x - from[0], y - from[1]) / a.pup.unit + legLen * (run ? 1.55 : 1.1) * 0.25, { leg: legLen, stride: legLen * (run ? 1.55 : 1.1), lift: legLen * (run ? 0.45 : 0.3) }); st.legL2 = g2.feet[0]; st.legR2 = g2.feet[1]; } // back pair a quarter step behind
     if (moving) Object.assign(st, { legL: g.feet[0], legR: g.feet[1], bob: g.bob, lean: run ? 0.2 : 0.05, squash: breathe * (1 - (run ? 0.06 : 0.035) * g.impact),
       armL: run ? { angle: Math.PI / 2 + 0.9 * g.swing, reach: 0.72 } : [-10 - L * 0.15 * g.swing, L * 0.85], armR: run ? { angle: Math.PI / 2 - 0.9 * g.swing, reach: 0.72 } : [10 + L * 0.15 * g.swing, L * 0.85] });
     const act = cur.action ?? 'idle', wv = Math.sin(t * 9 + seed);
@@ -263,7 +271,19 @@ export async function runStage(url = 'timeline.json') {
   }
 
   window.__WOBBLEROOM = { renderAtTime, totalDuration: timing.length, fps: T.fps ?? 30 };
-  const loop = () => { renderAtTime(performance.now() / 1000); requestAnimationFrame(loop); }; // render_video.mjs drives this clock
+  // preview: a scrubber with play/pause in a normal browser; hidden on export (?export=true, or a driven browser)
+  const exporting = navigator.webdriver || new URLSearchParams(location.search).has('export');
+  let clock = () => performance.now() / 1000; // render_video.mjs drives this clock
+  if (!exporting) {
+    const bar = Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;padding:8px;background:rgba(0,0,0,.6);font:14px sans-serif;color:#fff;z-index:9' });
+    const btn = Object.assign(document.createElement('button'), { textContent: 'Pause' }), range = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: timing.length, step: 1 / 30, style: 'flex:1' }), label = document.createElement('span');
+    bar.append(btn, range, label); document.body.append(bar);
+    let playing = true, t0 = performance.now() / 1000, held = 0;
+    btn.onclick = () => { playing = !playing; btn.textContent = playing ? 'Pause' : 'Play'; if (playing) t0 = performance.now() / 1000 - held; };
+    range.oninput = () => { held = +range.value; t0 = performance.now() / 1000 - held; };
+    clock = () => { if (playing) held = (performance.now() / 1000 - t0) % timing.length; range.value = held; label.textContent = `${held.toFixed(2)} / ${timing.length.toFixed(1)} s  shot ${shotAt(held) + 1}`; return held; };
+  }
+  const loop = () => { renderAtTime(clock()); requestAnimationFrame(loop); };
   loop();
   window.__ready = true;
   return window.__WOBBLEROOM;

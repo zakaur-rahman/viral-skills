@@ -1,6 +1,7 @@
 // One command from a stage project to a finished, checked video.
 // Usage: node make_short.mjs <project-dir> [--stills] [--fps=30] [--size=1080x1920] [--workers=3] [--out=name.mp4]
 // Steps (each skipped when its output is newer than its inputs):
+//   0. a bare folder gets index.html (templates/stage.html) and lib/ copied in
 //   1. narration.txt -> narration.wav + timings.json (voice from timeline.json "voice": { name, rate, gap, maxPause, talk })
 //   2. characters' say lines -> voices/ + voices.json + cues.json   (voices.mjs)
 //   3. check the timeline (check_timeline.mjs): stops on errors
@@ -9,7 +10,7 @@
 //   6. render the video with the mix
 //   7. QA: frame count, loudness, review/contact.png (1 frame per second)
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile, stat, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, stat, mkdir, cp } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +27,10 @@ const T = JSON.parse(await readFile(p('timeline.json'), 'utf8'));
 const V = { name: 'en-US-AndrewNeural', rate: '+5%', gap: 0, maxPause: 0.12, talk: 98, ...(T.voice ?? {}) };
 const [W, H] = flag('size', '1080x1920').split('x').map(Number), fps = Number(flag('fps', T.fps ?? 30));
 const out = flag('out', `${path.basename(dir)}.mp4`);
+
+// 0. a bare project (a story folder with narration.txt + timeline.json) gets the stage page and its libraries
+if (!(await mtime('index.html'))) await cp(path.join(here, '../templates/stage.html'), p('index.html'));
+if (!(await mtime('lib'))) await cp(path.join(here, '../templates/lib'), p('lib'), { recursive: true });
 
 // 1. narration
 if ((await mtime('narration.txt')) > (await mtime('timings.json')))

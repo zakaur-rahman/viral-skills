@@ -7,6 +7,7 @@ The stage plays a director's timeline (`timeline.json`) as a finished short with
 - **Live faces:** blinking, eye-lines, expressions and talking mouths.
 - **Camera moves, labels, effects:** pop-in labels and speech bubbles; flashes, explosions, smoke and dust.
 - **The host mascot**, and word-timed captions.
+- **Zero-asset mode:** characters, animals, props, the host and whole sets can be drawn in code from a few words of spec, so a story alone is enough to make a video (below).
 
 Use it for character-driven cartoon shorts, such as comedic history or explainers with actors. Scenes that need custom geometry (a ship sailing in, a machine) still go in a hand-written scene (`templates/scene.html`). A stage timeline and a custom scene can be cut together with FFmpeg.
 
@@ -18,8 +19,8 @@ video/<slug>/
   lib/             copy of templates/lib/ (stage.js, puppet.js, living.js, core.js)
   timeline.json    the director's timeline (below)
   timings.json     from narrate.mjs: shots bind to narration lines, actions to spoken words
-  cast/<name>/     rig.json + body.png (+ face.png, prop_N.png) from scripts/rig/build_cast.py
-  assets/          plates (backgrounds), depth maps, mascot sprites
+  cast/<name>/     rig.json + body.png (+ face.png, prop_N.png) from scripts/rig/build_cast.py  (not needed with "spec")
+  assets/          plates (backgrounds), depth maps, mascot sprites                            (not needed with "set")
   cues.json        sound (mix_audio.mjs format: music sections, sfx on words)
 ```
 
@@ -38,7 +39,46 @@ It runs these steps in order:
 6. **Render.**
 7. **QA:** frame count, loudness, and `review/contact.png` at one frame per second.
 
-Finished steps are skipped on a rerun.
+Finished steps are skipped on a rerun. A bare folder with only `narration.txt` and `timeline.json` (plus `cues.json` for sound) is enough: `index.html` and `lib/` are copied in when they are missing.
+
+## Zero-asset mode: everything drawn in code
+
+With no character sheets or paintings, describe the cast and the sets and the stage draws them (`lib/procgen.js`, `lib/sets.js`). They animate exactly like rigged art: walks with planted feet, live faces, talking, props in hands, parallax and living backgrounds. You can mix both kinds in one timeline.
+
+**Characters:** `"cast": { "<id>": { "spec": { ... }, "height": 1.8 } }`
+
+| Key | Values |
+|-----|--------|
+| `kind` | `human` (default), `mascot` (the WobbleRoom host: bronze helmet, red plume, teal shirt), birds `emu`, `ostrich`, `chicken` (backward knees, claws, no arms), four-legged `horse`, `cow`, `pig`, `dog`, `cat` (hooves or paws, a quarter-step gait) |
+| `outfit` | `shirt`, `tshirt`, `coat`, `uniform` (cross belts), `robe`, `toga`, `armor`, `vest`, `dress` |
+| `color`, `trim`, `pants` | outfit colours (hex) |
+| `hat` / `hatColor` / `plume` | `tricorn`, `bicorne`, `shako`, `kepi`, `top`, `crown`, `turban`, `roman_helmet`, `viking`, `fez`, `cap`, `straw`, `pickelhaube`, `bowler`, `hood`, `headband` (hats get secondary motion) |
+| `skin` | `light`, `pale`, `tan`, `brown`, `dark`, or a hex |
+| `hair` / `hairColor` | `short`, `long`, `bald` |
+| `beard` | `full`, `goatee` |
+| `mustache` | `thin`, `curly` (drawn over the live mouth) |
+| `cape` / `capeColor`, `belt`, `medals`, `badge` | extras |
+| `props` | names or `{ "name": "flag", "color": "#fff", "as": "white_flag" }`: `mug`, `cup`, `musket`, `sword`, `spear`, `flag`, `torch`, `scroll`, `bag`, `shield`, `staff`, `bottle`, `telescope`, `pitchfork`, `sign` (`text`) |
+
+Heights: people 1.7-2.0, the host 2.1, emus about 2.0, chickens 0.8, dogs and pigs about 1.0, horses about 2.2.
+
+**Sets:** `"scenes": { "<id>": { "set": { "type": "camp", "time": "night", "seed": 2, "pieces": [...] } } }` (or just `"set": "camp"`).
+
+- `type`: `field`, `camp`, `battlefield`, `river_bridge`, `town`, `castle`, `throne_room`, `room`, `tavern`, `beach`, `desert`, `forest`, `snow`, `palace`.
+- `time`: `day`, `sunset`, `night`. This sets the sky (sun, clouds, moon and stars) and the light on the actors. Night lights windows, tents and fires.
+- `seed` varies the clouds, ridges and ground texture.
+- `ground` overrides the floor: `grass`, `sand`, `dirt`, `snow`, `stone`, `mud`.
+- `pieces` replaces the preset layout: `{ "type", "u", "v", "s", "flip" }` in plate coordinates (u 0-1 left to right, v 0-1 bottom to top).
+  - The horizon is at v 0.39, and actors' feet (y −2.7) are at v 0.29. The default camera sees u 0.22-0.78 and v 0.07-0.73.
+  - Put far pieces on the horizon (v 0.39-0.43). Put near pieces (v 0.31-0.38) only at the sides (u < 0.34 or > 0.66), so the middle stays clear for the actors.
+  - Piece types: `tree`, `pine`, `palm`, `bush`, `cactus`, `rock`, `reeds`, `log`, `fence`, `tent`, `house`, `castle`, `palace`, `pyramid`, `bridge`, `well`, `barrel`, `cannon`, `flagpole`, `banner`, `campfire`, `lamp`, `column`, `throne`, `carpet`, `window`, `table`, `shelf`, `boat`, `smoke`.
+  - A `campfire` brings its own glow, smoke and embers. A `lamp` brings a lantern glow.
+- Any living option (`fires`, `smoke`, `birds`, `fireflies`, `light`, `dim`) can be set alongside `set` to override what the set made.
+
+**Preview:** opening `index.html` in a browser (from a local server) shows a scrubber with play and pause. It is hidden on export (`?export=true`, or whenever a renderer drives the page).
+
+**Check the look:** render `review/stills.png` with `--stills` and look at every shot before the full render. Things to check: staging is clear, nobody stands behind a set piece, and labels stay out of the caption band.
+
 
 ## Workflow
 

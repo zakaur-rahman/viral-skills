@@ -18,6 +18,12 @@ const ACTIONS = ['idle', 'walk', 'run', 'talk', 'point', 'shrug', 'punch', 'flin
 const EXPRS = ['neutral', 'happy', 'laugh', 'angry', 'shout', 'shock', 'scared', 'pain', 'confused', 'smug', 'drunk'];
 const MOTIONS = ['push_in', 'pull_out', 'truck_left', 'truck_right', 'whip_pan', 'impact_shake', 'static'];
 const FX = ['flash', 'explosion', 'smoke', 'dust'];
+// procedural cast and sets (templates/lib/procgen.js, sets.js)
+const KINDS = ['human', 'mascot', 'emu', 'ostrich', 'chicken', 'horse', 'cow', 'pig', 'dog', 'cat'];
+const PROPS = ['mug', 'cup', 'musket', 'sword', 'spear', 'flag', 'torch', 'scroll', 'bag', 'shield', 'staff', 'bottle', 'telescope', 'pitchfork', 'sign'];
+const HATS = ['tricorn', 'bicorne', 'shako', 'kepi', 'top', 'crown', 'turban', 'roman_helmet', 'viking', 'fez', 'cap', 'straw', 'pickelhaube', 'bowler', 'hood', 'headband'];
+const SETS = ['field', 'camp', 'battlefield', 'river_bridge', 'town', 'castle', 'throne_room', 'room', 'tavern', 'beach', 'desert', 'forest', 'snow', 'palace'];
+const PIECES = ['tree', 'pine', 'palm', 'bush', 'cactus', 'rock', 'reeds', 'log', 'fence', 'tent', 'house', 'castle', 'palace', 'pyramid', 'bridge', 'well', 'barrel', 'cannon', 'flagpole', 'banner', 'campfire', 'lamp', 'column', 'throne', 'carpet', 'window', 'table', 'shelf', 'boat', 'smoke'];
 const CAPTION_BAND = [0.2, 0.34]; // fraction of frame height from the top (stage.html #cap)
 const ASPECT = 9 / 16, HALF = 0.5; // fov 53.13 deg: half-height = 0.5 x distance
 
@@ -31,10 +37,19 @@ const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 for (const [id, s] of Object.entries(T.scenes ?? {})) {
   if (s.plate && !(await exists(s.plate))) err(`scene "${id}": plate ${s.plate} not found`);
   if (s.depth && !(await exists(s.depth))) warn(`scene "${id}": depth ${s.depth} not found (no parallax)`);
-  if (!s.plate && !s.color) warn(`scene "${id}": neither plate nor color`);
+  if (!s.plate && !s.color && !s.set) warn(`scene "${id}": no plate, set or color`);
+  if (s.set) { const st = typeof s.set === 'string' ? { type: s.set } : s.set;
+    if (st.type && !SETS.includes(st.type)) err(`scene "${id}": unknown set type "${st.type}" (${SETS.join(', ')})`);
+    if (st.time && !['day', 'sunset', 'night'].includes(st.time)) err(`scene "${id}": set time "${st.time}" is not day, sunset or night`);
+    for (const pc of st.pieces ?? []) if (!PIECES.includes(pc.type)) err(`scene "${id}": unknown set piece "${pc.type}" (${PIECES.join(', ')})`); }
 }
 const rigs = {};
 for (const [id, c] of Object.entries(T.cast ?? {})) {
+  if (c.spec) { const k = c.spec.kind ?? 'human', props = (c.spec.props ?? []).map((x) => (typeof x === 'string' ? x : x.as ?? x.name));
+    if (!KINDS.includes(k)) err(`cast "${id}": unknown kind "${k}" (${KINDS.join(', ')})`);
+    if (c.spec.hat && !HATS.includes(c.spec.hat)) err(`cast "${id}": unknown hat "${c.spec.hat}" (${HATS.join(', ')})`);
+    for (const x of c.spec.props ?? []) { const n = typeof x === 'string' ? x : x.name; if (!PROPS.includes(n)) err(`cast "${id}": unknown prop "${n}" (${PROPS.join(', ')})`); }
+    rigs[id] = { arm: KINDS.indexOf(k) > 1 ? 0 : 1, props: Object.fromEntries(props.map((n) => [n, 1])), extraProps: [] }; continue; }
   if (!(await exists(`${c.rig}/rig.json`))) { err(`cast "${id}": ${c.rig}/rig.json not found (build it with scripts/rig/build_cast.py)`); continue; }
   rigs[id] = { ...(await json(`${c.rig}/rig.json`)), height: c.height ?? 1.8, extraProps: Object.keys(c.props ?? {}) };
 }

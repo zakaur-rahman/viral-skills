@@ -157,11 +157,19 @@ export function createPuppet(scene, def, height) {
     const hips = def.hips.map((p) => [p[0] + bdx * 0.6, p[1] + bob + bdy * 0.6]);
     // array target: offset from the resting foot; { angle, reach }: aimed from the hip (tumbles, kicks)
     const foot = (i, t) => Array.isArray(t) ? target([def.hips[i][0], def.footY], t, def.leg, Math.PI / 2) : target(hips[i], t, def.leg, Math.PI / 2);
-    for (const [i, key] of [[0, 'legL'], [1, 'legR']]) {
+    // two legs, or four (quadrupeds: legL2/legR2 are the back pair, drawn first); knees bend forward (-1), or
+    // backward (+1) for birds, whose visible "knee" is the ankle. Feet: shoe (default), hoof, paw, claw or none.
+    const legKeys = def.hips.length > 2 ? [[2, 'legL2'], [3, 'legR2'], [0, 'legL'], [1, 'legR']] : [[0, 'legL'], [1, 'legR']];
+    for (const [i, key] of legKeys) {
       const ft = foot(i, s[key] ?? [0, 0]);
-      // knees bend forward (toward +x, the way the figure faces): the whole leg swings from the hip
-      const L = limb(hips[i], ft, def.leg, -1, null);
-      shoe(L.end, (s.facing ?? 1) * (i === 0 ? 1 : 1), s[key]?.toe ?? 0);
+      if (def.legWidth) g.lineWidth = def.legWidth;
+      if (def.legColor) g.strokeStyle = def.legColor;
+      const L = limb(hips[i], ft, def.leg, def.legBend ?? -1, null);
+      g.lineWidth = ink; g.strokeStyle = g.fillStyle = '#141414';
+      const f = def.foot ?? 'shoe';
+      if (f === 'shoe') shoe(L.end, s.facing ?? 1, s[key]?.toe ?? 0);
+      else if (f === 'hoof' || f === 'paw') { g.beginPath(); g.ellipse(L.end[0] + 2, L.end[1] - ink * 0.5, ink * (f === 'hoof' ? 1.3 : 1.6), ink * 0.9, 0, 0, TAU); g.fill(); }
+      else if (f === 'claw') { g.lineWidth = ink * 0.6; g.beginPath(); for (const a of [-0.5, 0, 0.5]) { g.moveTo(...L.end); g.lineTo(L.end[0] + Math.cos(a) * ink * 2.6, L.end[1] + Math.sin(a) * ink * 0.8); } g.moveTo(...L.end); g.lineTo(L.end[0] - ink * 1.6, L.end[1]); g.stroke(); g.lineWidth = ink; }
     }
     // back arm, body art, front arm (so a raised front hand overlaps the face, like the original drawings)
     const arm = (i, key) => {

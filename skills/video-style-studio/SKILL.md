@@ -93,6 +93,8 @@ Write `video/<slug>/cues.json` from the style guide's Audio section, then run `n
 3. A director's `timeline.json` drives `templates/stage.html`: actions, expressions, talking, eye-lines, camera moves, labels, effects and captions, all timed to narration words.
 4. `scripts/make_short.mjs` runs the whole chain: narration, character voices with lip-sync, a check, the mix, review stills, the render and QA.
 
+**Story only, no art (zero-asset mode):** the stage also draws characters, animals, props, the host and whole sets in code from a short spec (`cast.<id>.spec`, `scenes.<id>.set`; see "Zero-asset mode" in `references/stage.md`). If the user gives only a story or a topic, write the script yourself (hook, one line per shot, at the style's pace), then the timeline with specs and sets, then `cues.json`, and run `make_short.mjs` on the bare folder.
+
 
 Start from the template and its toolkit: copy `<skill-dir>/templates/scene.html` to `video/<project-slug>/index.html` **and** `<skill-dir>/templates/lib/` to `video/<project-slug>/lib/`. Build with the toolkit rather than re-writing helpers. It already handles the pitfalls below.
 
