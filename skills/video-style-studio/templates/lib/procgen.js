@@ -2,7 +2,8 @@
 // puppet rigs for lib/puppet.js and lib/stage.js. Style: round heads, bean bodies, stick limbs, thick ink outlines.
 // makeCharacter(spec) -> rig def (body canvas, joints, face, hat, props). Specs are documented in references/stage.md.
 const INK = '#141414', LW = 7;
-const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// drawn at 2x so close-ups stay sharp; code draws in 1x units (the context is pre-scaled), lw/lh carry the 1x size
+const RES = 2, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w * RES; c.height = h * RES; c.lw = w; c.lh = h; c.getContext('2d').scale(RES, RES); return c; };
 const shade = (hex, k) => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex; const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 const TAU = Math.PI * 2;
 // fill the current path, shade its right side (light from the upper left, like the hand-drawn cast), then ink it
@@ -62,6 +63,7 @@ const HATS = {
   pickelhaube: (g, x, y, r) => { g.beginPath(); g.arc(x, y - r * 0.55, r * 0.98, Math.PI, 0); g.closePath(); g.fillStyle = '#1b1b1b'; g.fill(); g.stroke(); path(g, '#e8c04a', [[x - r * 0.18, y - r * 1.45], [x, y - r * 2.1], [x + r * 0.18, y - r * 1.45]]); ell(g, '#e8c04a', x, y - r * 1.0, r * 0.28, r * 0.22); },
   bowler: (g, x, y, r) => { ell(g, '#16161a', x, y - r * 0.62, r * 1.25, r * 0.2); g.beginPath(); g.arc(x, y - r * 0.7, r * 0.82, Math.PI, 0); g.closePath(); g.fillStyle = '#16161a'; g.fill(); g.stroke(); },
   hood: (g, x, y, r, c = '#6b4a35') => { g.beginPath(); g.arc(x, y - r * 0.1, r * 1.22, Math.PI * 0.92, Math.PI * 2.08); g.lineTo(x + r * 1.05, y + r * 0.6); g.lineTo(x - r * 1.05, y + r * 0.6); g.closePath(); g.fillStyle = c; g.fill(); g.stroke(); },
+  laurel: (g, x, y, r, c = '#e8c04a') => { for (const d of [-1, 1]) for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + d * (0.15 + k * 0.24); ell(g, k % 2 ? c : shade(c, 0.82), x + Math.cos(a) * r * 0.98, y - r * 0.05 + Math.sin(a) * r * 0.95, r * 0.2, r * 0.1, a + d * 1.2); } },
   headband: (g, x, y, r, c = '#d0263b') => { g.fillStyle = c; g.beginPath(); g.rect(x - r * 0.98, y - r * 0.72, r * 1.96, r * 0.26); g.fill(); g.stroke(); },
 };
 const HAIR = {

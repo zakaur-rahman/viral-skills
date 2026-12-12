@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { ease, clamp01, lerp, shake, loadTimings, wordCaptions } from './core.js';
 import { createPuppet, gait, contactShadow, setPuppetTime } from './puppet.js';
 import { livingBackground } from './living.js';
-import { makeCharacter } from './procgen.js';
+import { makeCharacter, drawShapes } from './procgen.js';
 import { paintSet } from './sets.js';
 
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -82,6 +82,16 @@ export async function runStage(url = 'timeline.json') {
   const VOICES = await fetch('voices.json').then((r) => (r.ok ? r.json() : []), () => []); // from scripts/voices.mjs
   const ACTORS = Object.fromEntries(Object.entries(T.cast ?? {}).map(([id, c], k) => [id, { id, def: RIGS[c.spec ? id : c.rig], pup: createPuppet(scene, RIGS[c.spec ? id : c.rig], c.height ?? 1.8), seed: k + 1, shadow: contactShadow(scene) }]));
 
+  // where a character is this frame, for labels attached to it: anchor 'head' (above it), 'eyes', 'hand' (right hand), 'feet'
+  const POSES = {};
+  function anchor({ st, a }, where) {
+    const d = a.def, hc = [(d.hips[0][0] + d.hips[1][0]) / 2, (d.hips[0][1] + d.hips[1][1]) / 2], u = a.pup.unit * (st.scale ?? 1), f = st.facing ?? 1;
+    const eyes = d.face?.eyes ?? [[hc[0], d.shoulders[0][1] - 40]], ex = eyes.reduce((s2, e) => s2 + e[0], 0) / eyes.length, ey = eyes.reduce((s2, e) => s2 + e[1], 0) / eyes.length;
+    const px = where === 'hand' ? d.shoulders[1][0] + (Array.isArray(st.armR) ? st.armR[0] : 30) : where === 'feet' ? hc[0] : ex;
+    const py = where === 'head' ? ey - 95 : where === 'hand' ? d.shoulders[1][1] + (Array.isArray(st.armR) ? st.armR[1] : 40) : where === 'feet' ? d.footY : ey;
+    return [st.x + f * (px - hc[0]) * u, st.y + (d.footY - py - (st.bob ?? 0)) * u, st.z ?? 1];
+  }
+
   // ---------- crowds: background extras per scene, drawn in code with varied looks; they idle, cheer or panic ----------
   // scenes.<id>.crowd: { n, seed, spec (shared by all, e.g. a uniform), action, expression, x: [a, b], z: [a, b], y, height: [a, b] }
   // shots[i].crowd: false to hide, or { action, expression, beats, reaction_delay } for this shot
@@ -123,14 +133,18 @@ export async function runStage(url = 'timeline.json') {
     });
   };
   const LABELS = SHOTS.map((s) => (s.labels ?? []).map((l) => {
-    const hud = !l.pos || l.style === 'title';
-    const m = card(textTex(l.text, { color: l.color ?? (l.bg ? '#111' : '#ffd43b'), bg: l.bg ?? (l.style === 'bubble' ? '#ffffff' : null), bubble: l.style === 'bubble' }), l.size ?? (hud ? 0.45 : 0.8), hud ? camera : scene);
+    const hud = !l.pos && !l.attach || l.style === 'title';
+    const art = l.shapes ? canvasTexture(...(l.box ?? [200, 200]), (g) => drawShapes(g, l.shapes)) // a graphic: lightbulb, sparkles, sunglasses...
+      : textTex(l.text, { color: l.color ?? (l.bg ? '#111' : '#ffd43b'), bg: l.bg ?? (l.style === 'bubble' ? '#ffffff' : null), bubble: l.style === 'bubble' });
+    const m = card(art, l.size ?? (hud ? 0.45 : 0.8), hud ? camera : scene);
     m.renderOrder = 30; m.material.depthTest = !hud; return { ...l, m, hud };
   }));
   const fireTex = canvasTexture(256, 256, (g) => { const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.3, 'rgba(255,190,80,.95)'); gr.addColorStop(0.65, 'rgba(240,90,20,.55)'); gr.addColorStop(1, 'rgba(200,40,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); });
   const puffTex = canvasTexture(128, 128, (g) => { for (const [x, y, r] of [[64, 70, 42], [42, 58, 30], [86, 56, 32], [64, 40, 30], [40, 84, 26], [90, 86, 26]]) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } });
   const fireballs = Array.from({ length: 6 }, () => { const m = card(fireTex, 1); m.material.blending = THREE.AdditiveBlending; m.renderOrder = 7; return m; });
   const puffs = Array.from({ length: 60 }, () => { const m = card(puffTex, 1); m.renderOrder = 5; return m; });
+  const coinTex = canvasTexture(64, 64, (g) => { g.fillStyle = '#f2c230'; g.strokeStyle = '#141414'; g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.fill(); g.stroke(); g.strokeStyle = '#c8921a'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(23, 22, 6, 0, Math.PI * 2); g.fill(); });
+  const coins = Array.from({ length: 48 }, () => card(coinTex, 0.3));
   const debris = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.045, 6), new THREE.MeshBasicMaterial({ color: '#2a1d14' })); m.visible = false; scene.add(m); return m; });
   const flashEl = Object.assign(document.createElement('div'), { style: 'position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0' }); document.body.append(flashEl);
   function effect(f, t, t0, slot) {
@@ -145,6 +159,12 @@ export async function runStage(url = 'timeline.json') {
         m.visible = true; m.position.set(x + Math.cos(a) * v * k, y + Math.sin(a) * v * k - 4.5 * k * k, z + 0.03); }
       if (k < 0.1) flashEl.style.opacity = String(Math.max(+flashEl.style.opacity, 0.35 * (1 - k / 0.1)));
       return decay(t, t0, 6) * 0.08 * size; // camera kick
+    }
+    if (f.type === 'coins') { // a rain of spinning coins that bounce on the floor (pos = floor point, width = spread)
+      const n = Math.min(f.count ?? 30, coins.length), w = f.width ?? 4.5, rate = f.rate ?? 1.6;
+      for (let i = 0; i < n; i++) { const m = coins[i], kk = k - hash(i * 5.3 + slot) * rate; if (kk < 0 || kk > (f.duration ?? 3)) continue;
+        const y0 = y + 4.5 + 2 * hash(i * 1.7), land = Math.sqrt((y0 - y) / 4.9), yy = kk < land ? y0 - 4.9 * kk * kk : y + 0.3 * Math.abs(Math.sin((kk - land) * 7)) * Math.exp(-(kk - land) * 3);
+        show(m, x + (hash(i * 2.1) - 0.5) * w, yy, z + (hash(i * 7.9) - 0.5) * 1.2, { h: (f.size ?? 0.3) * (0.8 + 0.4 * hash(i)), s: 1, rot: kk * 3 + i }); m.scale.x *= Math.max(0.15, Math.abs(Math.cos(kk * 9 + i))); }
     }
     if (f.type === 'smoke' || f.type === 'dust') {
       for (let i = 0; i < 5; i++) { const m = puffs[(slot * 6 + i) % puffs.length], u = k / (f.type === 'dust' ? 1.2 : 2.6); if (u > 1) continue; m.material.color.set(f.color ?? (f.type === 'dust' ? '#b08a5e' : '#d9d2c6'));
@@ -165,7 +185,7 @@ export async function runStage(url = 'timeline.json') {
   const caption = capEl ? wordCaptions(capEl, narr, { group: T.captions?.group ?? 3, maxChars: T.captions?.maxChars ?? 20, linger: 0.25, highlight: T.captions?.highlight ?? null }) : () => {};
 
   // ---------- characters: actions ----------
-  const DEFAULT_EXPR = { idle: 'neutral', walk: 'neutral', run: 'neutral', talk: 'neutral', point: 'angry', shrug: 'confused', punch: 'angry', flinch: 'shock', cheer: 'laugh', dance: 'laugh', drink: 'drunk', panic: 'scared', fall: 'scared', cover_ears: 'pain', kneel: 'neutral', wave: 'happy' };
+  const DEFAULT_EXPR = { hop: 'shock', rub_hands: 'smug', pinch_nose: 'pain', fan_face: 'pain', point_down: 'happy', nod: 'smug', shake_head: 'confused', idle: 'neutral', walk: 'neutral', run: 'neutral', talk: 'neutral', point: 'angry', shrug: 'confused', punch: 'angry', flinch: 'shock', cheer: 'laugh', dance: 'laugh', drink: 'drunk', panic: 'scared', fall: 'scared', cover_ears: 'pain', kneel: 'neutral', wave: 'happy' };
   function actorState(a, ch, shot, t, others) {
     // merge the base direction with the latest beat that has started (beats change action/expression mid-shot)
     const delay = ch.reaction_delay ?? 0;
@@ -211,6 +231,17 @@ export async function runStage(url = 'timeline.json') {
       case 'fall': { const kk = clamp01(u / (cur.duration ?? 1)), fl = Math.sin(t * 22); const [ex, ey] = cur.land_pos ?? [x, y];
         st.x = lerp(x, ex, kk); st.y = lerp(y, ey, kk) + Math.sin(kk * Math.PI) * (cur.arc ?? 1.6); st.spin = kk < 1 ? -kk * 7.5 : 2.5;
         st.armL = { angle: fl * 1.4, reach: 0.9 }; st.armR = { angle: -fl * 1.6 + 1, reach: 0.9 }; st.legL = { angle: kk < 1 ? fl * 1.5 + 1 : -2.6 + 0.5 * Math.sin(t * 10), reach: 0.95 }; st.legR = { angle: kk < 1 ? -fl * 1.3 + 2 : -2.1 - 0.5 * Math.sin(t * 10), reach: 0.95 }; break; }
+      case 'hop': { const k = clamp01(u / (cur.duration ?? 0.45)), up = Math.sin(Math.PI * k); st.y += up * (cur.height ?? 0.35); st.armL = [-L * 0.45, -L * 0.9]; st.armR = [L * 0.45, -L * 0.92];
+        st.legL = [-8, -legLen * 0.2 * up]; st.legR = [10, -legLen * 0.2 * up]; st.squash = k < 1 ? 1 + 0.06 * up : 1 - 0.1 * decay(t, s0 + (cur.duration ?? 0.45), 10); break; }
+      case 'drop': { const d = cur.duration ?? 0.3, k = clamp01(u / d); st.x = lerp(from[0], to[0], k); st.y = lerp(from[1], to[1], k * k); st.lean = (cur.tilt ?? 0) * (1 - k); // gravity, then a squash on impact
+        if (u >= d) st.squash = 1 - 0.12 * decay(t, s0 + d, 9); break; }
+      case 'rub_hands': { const dx = (def.shoulders[1][0] - def.shoulders[0][0]) / 2, c = t * 10; st.armL = [dx - 4 + 5 * Math.cos(c), L * 0.4 + 5 * Math.sin(c)]; st.armR = [-dx + 4 - 5 * Math.cos(c), L * 0.4 - 5 * Math.sin(c)]; st.bob = -1.5 * Math.abs(Math.sin(c)); break; }
+      case 'pinch_nose': case 'fan_face': { const e = def.face?.eyes ?? [def.shoulders[0], def.shoulders[1]], nx = (e[0][0] + e[e.length - 1][0]) / 2, ny = (e[0][1] + e[e.length - 1][1]) / 2 + 14;
+        st.armR = [nx - def.shoulders[1][0] + 6, ny - def.shoulders[1][1]]; st.lean = -0.12 * clamp01(u / 0.3);
+        if (act === 'fan_face') st.armL = [nx - def.shoulders[0][0] - 26 + 14 * Math.sin(t * 22), ny - def.shoulders[0][1] + 10]; break; }
+      case 'point_down': { const k = clamp01((u - 0.08) / 0.1); st.armR = { angle: lerp(-0.6, Math.PI / 2 - 0.55, ease(k)), reach: 0.98 }; st.lean = 0.06 * k; break; }
+      case 'nod': st.lean = 0.07 * Math.sin(t * 4.5 + seed) ** 2; st.bob = 2 * Math.sin(t * 4.5 + seed) ** 2; break;
+      case 'shake_head': st.body = [3 * Math.sin(t * 11), 0]; break;
       default: { const sway = Math.sin(t * 1.1 + seed); st.armL = [-8 - 3 * sway, L * 0.85]; st.armR = [8 + 3 * sway, L * 0.85]; } // idle: weight shift, arms settle
     }
     // talking: true (whole shot), a number (intensity), or [[at, seconds], ...]
@@ -225,6 +256,9 @@ export async function runStage(url = 'timeline.json') {
     for (const v of VOICES) { if (v.id !== a.id || v.shot !== si) continue; const t0 = at(shot, v.at), k2 = (t - t0) * v.rate;
       if (k2 >= 0 && k2 < v.env.length) { const o = v.env[Math.floor(k2)]; st.face.open = o; st.face.talk = 1;
         if (!moving && (act === 'idle' || act === 'talk')) { st.armR = [L * 0.5 + L * 0.2 * o, -L * 0.1 - L * 0.25 * o]; st.bob -= 4 * o; } } }
+    if (cur.lean !== undefined) st.lean = (st.lean ?? 0) + cur.lean; // e.g. slumping over a chest
+    if (act === 'shake_head' && st.face) st.face.look = [Math.sin(t * 11), 0];
+    if (ch.pop_in) { const k = clamp01((t - at(shot, ch.enter_at ?? 0)) / 0.3); st.scale = k < 0.5 ? lerp(0.6, 1.15, ease(k * 2)) : lerp(1.15, 1, ease(k * 2 - 1)); } // springs in: 0.6 -> 1.15 -> 1
     if (cur.face === false) st.face = false;
     return st;
   }
@@ -232,7 +266,7 @@ export async function runStage(url = 'timeline.json') {
   // ---------- camera ----------
   function placeCamera(shot, t, p, kick) {
     const c = shot.camera ?? {}, amt = c.amount ?? 0.7;
-    let x = c.x ?? 0, y = c.y ?? -1.3, z = c.z ?? 8.5, tilt = 0;
+    let x = c.x ?? 0, y = c.y ?? -1.3, z = c.z ?? 8.5, tilt = c.roll ?? 0; // roll: a Dutch angle (rad)
     const m = c.motion ?? 'push_in';
     if (m === 'push_in') z -= amt * ease(p); else if (m === 'pull_out') z += amt * ease(p);
     else if (m === 'truck_left') x -= amt * ease(p); else if (m === 'truck_right') x += amt * ease(p);
@@ -257,7 +291,7 @@ export async function runStage(url = 'timeline.json') {
     let kick = 0; (shot.fx ?? []).forEach((f, j) => { kick += effect(f, t, at(shot, f.at), j); });
     const base = placeCamera(shot, t, p, kick);
     if (sc.map) living.update(t, camera, base);
-    const others = {};
+    const others = {}; for (const k in POSES) delete POSES[k];
     (shot.characters ?? []).forEach((ch) => { if (ACTORS[ch.id]) others[ch.id] = { x: (ch.to_pos ?? ch.from_pos ?? [0])[0] }; });
     (shot.characters ?? []).forEach((ch) => {
       const a = ACTORS[ch.id]; if (!a) { console.warn(`Unknown cast id ${ch.id}`); return; }
@@ -271,9 +305,12 @@ export async function runStage(url = 'timeline.json') {
         st.hatTilt = Math.max(-0.3, Math.min(0.3, -0.05 * ax * st.facing + 1.2 * ((S[1].lean ?? 0) - (st.lean ?? 0)) + 0.00025 * ab * st.facing));
         const pop = ['shock', 'scared'].includes(st.face?.expr) ? decay(t, Math.max(...[ch, ...(ch.beats ?? [])].filter((b) => ['shock', 'scared'].includes(b.expression) || ['flinch', 'panic', 'fall'].includes(b.action)).map((b) => at(shot, b.at, ch.reaction_delay ?? 0)).filter((x) => x <= t), -1e9), 7) : 0;
         st.hatLift = Math.max(0, Math.min(12, -0.006 * ab)) + 16 * pop; // jolts on hard landings; pops off the head on a shock
+        // hat_pop: a beat launches the hat (height px), spinning; it lands back crooked by hat_tilt (rad) and stays that way
+        const hp = [ch, ...(ch.beats ?? [])].filter((b) => b.hat_pop).map((b) => ({ t0: at(shot, b.at, ch.reaction_delay ?? 0), h: b.hat_pop, tilt: b.hat_tilt ?? 0, d: b.hat_time ?? 0.6 })).filter((b) => b.t0 <= t).at(-1);
+        if (hp) { const k = (t - hp.t0) / hp.d; if (k < 1) { st.hatLift += hp.h * 4 * k * (1 - k); st.hatTilt += 0.9 * k; } else st.hatTilt += hp.tilt * (1 + 0.15 * decay(t, hp.t0 + hp.d, 8) * Math.sin((t - hp.t0 - hp.d) * 30)); }
       }
       st.tint = ch.tint ?? lightFor(sc, t, a.seed, st.x);
-      a.pup.pose(st); others[ch.id] = { x: st.x };
+      a.pup.pose(st); others[ch.id] = { x: st.x }; POSES[ch.id] = { st, a };
       if (ch.shadow !== false) a.shadow(st.x, st.y + 0.02, st.z, 0.65, sc.light === 'night' ? 0.7 : 0.5);
     });
     if (CROWDS[shot.scene_id] && shot.crowd !== false) for (const m of CROWDS[shot.scene_id]) { // extras react a moment apart
@@ -284,7 +321,11 @@ export async function runStage(url = 'timeline.json') {
     }
     LABELS[i].forEach((l) => { const t0 = at(shot, l.at), until = l.until !== undefined ? at(shot, l.until) : shot.to; if (t < t0 || t > until) return;
       const kk = clamp01((t - t0) / 0.22), s = kk < 1 ? 0.3 + 0.85 * Math.sin(kk * Math.PI * 0.62) / Math.sin(Math.PI * 0.62) : 1;
-      const [lx, ly] = l.pos ?? [0, 0.3]; show(l.m, lx, ly, l.hud ? HUD_Z : (l.z ?? 1.3), { s }); });
+      let [lx, ly] = l.pos ?? [0, 0.3], lz = l.hud ? HUD_Z : (l.z ?? 1.3);
+      if (l.attach && POSES[l.attach]) { const [ax, ay, az] = anchor(POSES[l.attach], l.anchor ?? 'head'); [lx, ly] = [ax + (l.pos?.[0] ?? 0), ay + (l.pos?.[1] ?? 0)]; lz = l.z ?? az + 0.05; }
+      if (l.from) { const k2 = clamp01((t - t0) / (l.dur ?? 0.35)), b = k2 < 1 ? 1 - (1 - k2) ** 3 : 1; lx += l.from[0] * (1 - b); ly += l.from[1] * (1 - b); } // slides or drops in from an offset
+      if (l.bob) ly += Math.sin(t * 3.2) * l.bob;
+      show(l.m, lx, ly, lz, { s: l.from ? 1 : s, rot: l.rot ?? 0 }); });
     if (mascot && shot.mascot_expression && mascotTex[shot.mascot_expression] && (MS.place ?? 'corner-left') !== 'hidden') {
       if (mascot.material.map !== mascotTex[shot.mascot_expression]) { mascot.material.map = mascotTex[shot.mascot_expression]; mascot.userData.aspect = mascot.material.map.image.width / mascot.material.map.image.height; }
       const kk = clamp01((t - shot.from) / 0.22), s = kk < 1 ? 0.7 + 0.42 * Math.sin(kk * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) : 1; // 0.7 -> 1.12 -> 1.0 spring

@@ -50,6 +50,7 @@ const EXPR = {
   confused: { lid: 0.1, pupil: 0.42, brow: [8, 8], browR: [-4, -2], mouth: 'wavy', open: 0 },
   smug: { lid: 0.5, pupil: 0.5, brow: [-2, 4], browR: [6, 6], mouth: 'smirk', open: 0 },
   drunk: { lid: 0.55, pupil: 0.5, brow: [4, 0], mouth: 'smile', open: 0.3 },
+  sad: { lid: 0.35, pupil: 0.48, brow: [7, -5], mouth: 'frown', open: 0 },
 };
 let NOW = 0;
 /** The scene's clock, for blinks and talking (call once per frame). */
@@ -90,7 +91,8 @@ function drawFace(g, f, F, t, ink) {
     const speaking = talk > 0.05 || F.open !== undefined;
     const open = Math.max(e.open, flap) * (F.mouthScale ?? 1), kind = speaking && flap > 0.05 ? (e.mouth === 'grit' || e.mouth === 'smile' ? e.mouth : 'open') : e.mouth;
     g.lineWidth = Math.max(3, ink * 0.55); g.strokeStyle = '#141414';
-    if (kind === 'line' || (kind === 'smirk' && open < 0.05)) { g.beginPath(); g.moveTo(mx - w * 0.55, my); g.quadraticCurveTo(mx, my + (kind === 'smirk' ? -2 : 2), mx + w * 0.55, my - (kind === 'smirk' ? 6 : 0)); g.stroke(); }
+    if (kind === 'frown') { g.beginPath(); g.moveTo(mx - w * 0.55, my + 4); g.quadraticCurveTo(mx, my - 9, mx + w * 0.55, my + 4); g.stroke(); }
+    else if (kind === 'line' || (kind === 'smirk' && open < 0.05)) { g.beginPath(); g.moveTo(mx - w * 0.55, my); g.quadraticCurveTo(mx, my + (kind === 'smirk' ? -2 : 2), mx + w * 0.55, my - (kind === 'smirk' ? 6 : 0)); g.stroke(); }
     else if (kind === 'wavy') { g.beginPath(); g.moveTo(mx - w * 0.6, my); for (let k = 1; k <= 4; k++) g.quadraticCurveTo(mx - w * 0.6 + (k - 0.5) * w * 0.3, my + (k % 2 ? -4 : 4), mx - w * 0.6 + k * w * 0.3, my); g.stroke(); }
     else { // open shapes: smile (D), open (O), grit (teeth)
       const h = Math.max(3, w * 1.1 * open), top = kind === 'smile' ? my - h * 0.15 : my - h * 0.5;
@@ -102,7 +104,7 @@ function drawFace(g, f, F, t, ink) {
       else if (h > 8) { g.fillStyle = '#e8737f'; g.beginPath(); g.ellipse(mx, top + h * (kind === 'smile' ? 1.0 : 0.85), w * 0.35, h * 0.2, 0, 0, Math.PI * 2); g.fill(); }
     }
   }
-  if (f.overlay) g.drawImage(f.overlay, 0, 0); // e.g. a moustache over the live mouth
+  if (f.overlay) g.drawImage(f.overlay, 0, 0, f.overlay.lw ?? f.overlay.width, f.overlay.lh ?? f.overlay.height); // e.g. a moustache over the live mouth
   g.restore();
 }
 
@@ -113,7 +115,8 @@ function drawFace(g, f, F, t, ink) {
  */
 export function createPuppet(scene, def, height) {
   const M = 160, [w, h] = def.size, cw = w + M * 2, ch = h + M * 2;
-  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const R = Math.max(1, (def.body.width ?? w) / w); // art drawn at 2x (procgen) gets a 2x canvas too
+  const cv = document.createElement('canvas'); cv.width = cw * R; cv.height = ch * R;
   const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const unit = height / h; // world units per sprite px
@@ -132,7 +135,7 @@ export function createPuppet(scene, def, height) {
   function shoe(p, dir, tilt = 0) { g.save(); g.translate(p[0] + dir * ink * 1.2, p[1] - ink * 0.6); g.rotate(tilt); g.beginPath(); g.ellipse(0, 0, ink * 2.6, ink * 1.35, 0, 0, TAU); g.fill(); g.restore(); }
   function prop(name, at, angle) {
     const p = def.props?.[name]; if (!p) return;
-    g.save(); g.translate(...at); g.rotate(angle - p.rest); g.translate(-p.grip[0], -p.grip[1]); g.drawImage(p.img, 0, 0); g.restore();
+    g.save(); g.translate(...at); g.rotate(angle - p.rest); g.translate(-p.grip[0], -p.grip[1]); g.drawImage(p.img, 0, 0, p.img.lw ?? p.img.width, p.img.lh ?? p.img.height); g.restore();
   }
 
   /**
@@ -143,7 +146,7 @@ export function createPuppet(scene, def, height) {
    *   hatTilt (rad), hatLift (px): the hat layer, when the rig has def.hat = { line, pivot } }
    */
   function pose(s) {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
+    g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, cw, ch);
     g.translate(M, M);
     const lean = s.lean ?? 0, bob = s.bob ?? 0, [bdx, bdy] = s.body ?? [0, 0];
     const sq = s.squash ?? 1;
@@ -188,12 +191,12 @@ export function createPuppet(scene, def, height) {
     g.save();
     g.translate(hipC[0] + bdx, hipC[1] + bob + bdy); g.rotate(lean); g.scale(2 - sq, sq); g.translate(-hipC[0], -hipC[1]);
     const face = def.face && s.face !== false, art = face ? def.face.blank : def.body, hat = def.hat;
-    if (hat) { g.save(); g.beginPath(); g.rect(-M, hat.line, w + M * 2, h + M); g.clip(); g.drawImage(art, 0, 0); g.restore(); } // body below the hat line
-    else g.drawImage(art, 0, 0);
+    if (hat) { g.save(); g.beginPath(); g.rect(-M, hat.line, w + M * 2, h + M); g.clip(); g.drawImage(art, 0, 0, w, h); g.restore(); } // body below the hat line
+    else g.drawImage(art, 0, 0, w, h);
     if (face) drawFace(g, def.face, s.face ?? {}, s.t ?? NOW, ink);
     if (hat) { // the hat: its own layer, tilting about the brim and lifting (secondary motion, the shock pop)
       g.save(); g.translate(hat.pivot[0], hat.pivot[1] - (s.hatLift ?? 0)); g.rotate(s.hatTilt ?? 0); g.translate(-hat.pivot[0], -hat.pivot[1]);
-      g.beginPath(); g.rect(-M, -M, w + M * 2, hat.line + M + 1); g.clip(); g.drawImage(art, 0, 0); g.restore();
+      g.beginPath(); g.rect(-M, -M, w + M * 2, hat.line + M + 1); g.clip(); g.drawImage(art, 0, 0, w, h); g.restore();
     }
     g.restore();
     arm(1, 'armR');
@@ -201,8 +204,9 @@ export function createPuppet(scene, def, height) {
     // place the plane so the hips' rest point lands on (x, y) in the world
     mesh.visible = true;
     const fx = s.facing ?? 1;
-    mesh.scale.set(fx, 1, 1); mesh.rotation.z = s.spin ?? 0; // spin: whole-figure tumbles
-    mesh.position.set(s.x - fx * ((M + hipC[0]) - cw / 2) * unit, s.y + ((M + def.footY) - ch / 2) * unit, s.z ?? 1);
+    const k = s.scale ?? 1; // scale about the feet (pop-ins)
+    mesh.scale.set(fx * k, k, 1); mesh.rotation.z = s.spin ?? 0; // spin: whole-figure tumbles
+    mesh.position.set(s.x - fx * ((M + hipC[0]) - cw / 2) * unit * k, s.y + ((M + def.footY) - ch / 2) * unit * k, s.z ?? 1);
     mat.color.set(s.tint ?? '#ffffff'); mat.opacity = s.alpha ?? 1;
   }
   return { mesh, pose, unit, def };

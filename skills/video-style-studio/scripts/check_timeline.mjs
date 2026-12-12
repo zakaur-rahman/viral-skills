@@ -15,14 +15,14 @@ const errors = [], warnings = [];
 const err = (m) => errors.push(m), warn = (m) => warnings.push(m);
 
 // Keep these in sync with templates/lib/stage.js and puppet.js.
-const ACTIONS = ['idle', 'walk', 'run', 'talk', 'point', 'shrug', 'punch', 'flinch', 'cheer', 'wave', 'dance', 'drink', 'panic', 'cover_ears', 'kneel', 'fall'];
-const EXPRS = ['neutral', 'happy', 'laugh', 'angry', 'shout', 'shock', 'scared', 'pain', 'confused', 'smug', 'drunk'];
+const ACTIONS = ['hop', 'drop', 'rub_hands', 'pinch_nose', 'fan_face', 'point_down', 'nod', 'shake_head', 'idle', 'walk', 'run', 'talk', 'point', 'shrug', 'punch', 'flinch', 'cheer', 'wave', 'dance', 'drink', 'panic', 'cover_ears', 'kneel', 'fall'];
+const EXPRS = ['sad', 'neutral', 'happy', 'laugh', 'angry', 'shout', 'shock', 'scared', 'pain', 'confused', 'smug', 'drunk'];
 const MOTIONS = ['push_in', 'pull_out', 'truck_left', 'truck_right', 'whip_pan', 'impact_shake', 'static'];
-const FX = ['flash', 'explosion', 'smoke', 'dust'];
+const FX = ['flash', 'explosion', 'smoke', 'dust', 'coins'];
 // procedural cast and sets (templates/lib/procgen.js, sets.js)
 const KINDS = ['human', 'mascot', 'object', 'emu', 'ostrich', 'chicken', 'horse', 'cow', 'pig', 'dog', 'cat'];
 const PROPS = ['mug', 'cup', 'musket', 'sword', 'spear', 'flag', 'torch', 'scroll', 'bag', 'shield', 'staff', 'bottle', 'telescope', 'pitchfork', 'machine_gun', 'pistol', 'axe', 'hammer', 'book', 'lantern', 'umbrella', 'cane', 'megaphone', 'bread', 'fish', 'shovel', 'broom', 'bucket', 'trumpet', 'map', 'phone', 'coin', 'custom', 'sign'];
-const HATS = ['tricorn', 'bicorne', 'shako', 'kepi', 'top', 'crown', 'turban', 'roman_helmet', 'viking', 'fez', 'cap', 'straw', 'pickelhaube', 'bowler', 'hood', 'headband'];
+const HATS = ['tricorn', 'bicorne', 'shako', 'kepi', 'top', 'crown', 'turban', 'roman_helmet', 'viking', 'fez', 'cap', 'straw', 'pickelhaube', 'bowler', 'hood', 'laurel', 'headband'];
 const HAIRS = ['short', 'long', 'tufts', 'spiky', 'curly', 'mohawk', 'bun', 'ponytail', 'bald'], BUILDS = ['average', 'thin', 'stout', 'tall', 'big', 'kid'];
 const SETS = ['field', 'camp', 'battlefield', 'river_bridge', 'town', 'castle', 'throne_room', 'room', 'tavern', 'beach', 'desert', 'forest', 'snow', 'palace', 'harbor', 'ship_deck', 'market', 'village', 'farm', 'jungle', 'mountain', 'trenches', 'graveyard', 'arena', 'street', 'temple', 'office', 'volcano'];
 const PIECES = ['tree', 'pine', 'palm', 'bush', 'cactus', 'rock', 'reeds', 'log', 'fence', 'tent', 'house', 'castle', 'palace', 'pyramid', 'bridge', 'well', 'barrel', 'cannon', 'flagpole', 'banner', 'campfire', 'lamp', 'column', 'throne', 'carpet', 'window', 'table', 'shelf', 'boat', 'smoke', 'ship', 'pier', 'rail', 'mast', 'stall', 'hut', 'barn', 'haystack', 'windmill', 'statue', 'tower', 'wall', 'gate', 'crate', 'sandbags', 'barbed_wire', 'gravestone', 'volcano', 'desk', 'cabinet', 'painting', 'lighthouse', 'jungle_tree', 'signpost', 'cart', 'custom'];
@@ -103,10 +103,10 @@ for (const [k, f] of Object.entries(T.mascot?.sprites ?? {})) if (!(await exists
   });
   rest.forEach((a, k) => rest.slice(k + 1).forEach((b) => { if (Math.abs(a.z - b.z) < 0.12 && Math.abs(a.x - b.x) < 0.4) warn(`${where}: "${a.id}" and "${b.id}" overlap (x ${a.x} / ${b.x}, z ${a.z} / ${b.z}); spread them or stagger z`); }));
   (s.labels ?? []).forEach((l, k) => {
-    cue(l.at, `label "${l.text}"`); cue(l.until, `label "${l.text}" until`);
+    const name = l.text ?? 'graphic'; cue(l.at, `label "${name}"`); cue(l.until, `label "${name}" until`);
     const size = l.size ?? (l.pos ? 0.8 : 0.45);
     const [top, bot] = l.pos && l.style !== 'title' ? [screenY(l.pos[1] + size / 2, l.z ?? 1.3), screenY(l.pos[1] - size / 2, l.z ?? 1.3)] : [0.5 - ((l.pos?.[1] ?? 0.3) + size / 2) / 4, 0.5 - ((l.pos?.[1] ?? 0.3) - size / 2) / 4];
-    if (top < CAPTION_BAND[1] && bot > CAPTION_BAND[0]) warn(`${where}: label "${l.text}" sits in the caption band (${(top * 100).toFixed(0)}-${(bot * 100).toFixed(0)}% from the top); move it down`);
+    if (!l.attach && top < CAPTION_BAND[1] && bot > CAPTION_BAND[0]) warn(`${where}: label "${l.text ?? 'graphic'}" sits in the caption band (${(top * 100).toFixed(0)}-${(bot * 100).toFixed(0)}% from the top); move it down`);
   });
   if (s.crowd && typeof s.crowd === 'object') { if (!T.scenes?.[s.scene_id]?.crowd) warn(`${where}: "crowd" set but scene "${s.scene_id}" has no crowd`);
     for (const b of [s.crowd, ...(s.crowd.beats ?? [])]) { if (b.action && !ACTIONS.includes(b.action)) err(`${where}: crowd action "${b.action}" unknown`); if (b.expression && !EXPRS.includes(b.expression)) err(`${where}: crowd expression "${b.expression}" unknown`); cue(b.at, 'crowd beat'); } }

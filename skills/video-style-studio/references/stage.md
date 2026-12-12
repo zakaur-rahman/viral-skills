@@ -231,8 +231,18 @@ Any shot can add `shake: [{ at, intensity, decay }]` and `zoom_punch: [at, ...]`
 | `cover_ears` | hands to the head |
 | `kneel` | drops and leans in |
 | `fall` | tumbles to `land_pos` over `duration` with `arc`, limbs flailing, then kicks |
+| `hop` | a startled jump (`height`, `duration`), hands up, squash on landing |
+| `drop` | falls from `from_pos` to `to_pos` under gravity in `duration` s, straightening from `tilt`, then squashes on impact (a falling sign, a dropped chest) |
+| `rub_hands` | scheming: hands circle together at the chest |
+| `pinch_nose`, `fan_face` | a hand pinches the nose; `fan_face` also waves the other hand in front of the face |
+| `point_down` | quick wind-up, then points down (at the Subscribe button) |
+| `nod`, `shake_head` | a slow smug nod; a "no" (body and eyes go side to side) |
 
-`beats: [{ at, action, expression, talk, look_at, to_pos }]` change a character mid-shot.
+`beats: [{ at, action, expression, talk, look_at, to_pos, lean, hat_pop, hat_tilt }]` change a character mid-shot.
+
+- `lean` (rad) adds to the pose, for example slumping over a chest.
+- `pop_in: true` makes a character spring in when it enters (scale 0.6 → 1.15 → 1).
+- `hat_pop: 75` launches the hat 75 px with a spin. It lands back crooked by `hat_tilt` (rad, e.g. −0.5) and stays crooked.
 
 **Characters' own lines:** `say: [{ "at": { "word": "halt" }, "text": "Halt! Halt!", "echo": true, "volume": 0.5 }]`. The voice comes from `cast.<id>.voice` (an edge-tts voice such as `de-DE-ConradNeural`), with optional `rate` and `pitch`.
 - `voices.mjs` records each line and measures its loudness 60 times a second (from the dry voice, so an echo doesn't keep the mouth moving), then adds the clip to `cues.json`.
@@ -246,7 +256,7 @@ Any shot can add `shake: [{ at, intensity, decay }]` and `zoom_punch: [at, ...]`
 - **Purity:** the lag is computed by re-sampling the character's own motion a few hundredths of a second earlier, so frames stay pure functions of time.
 
 The other character fields:
-- **`expression`:** `neutral`, `happy`, `laugh`, `angry`, `shout`, `shock`, `scared`, `pain`, `confused`, `smug` or `drunk`. Each action has a default.
+- **`expression`:** `neutral`, `happy`, `laugh`, `sad`, `angry`, `shout`, `shock`, `scared`, `pain`, `confused`, `smug` or `drunk`. Each action has a default.
 - **`talk`:** `true`, a number, or `[[at, seconds], ...]`.
 - **`look_at`:** a cast id or `[x, y]`. It turns the body when standing and moves the pupils.
 - **`hold`:** `{ "armR": "prop_1" }`, using the prop names from `rig.json`. Extra props can be added under `cast.<id>.props`.
@@ -259,6 +269,15 @@ The other character fields:
 | `flash` | `intensity` |
 | `explosion` | a fireball, dark smoke and debris; also kicks the camera |
 | `smoke`, `dust` | `pos`, `size`, `color` |
+| `coins` | a rain of spinning coins that bounce on the floor: `pos` (floor point), `width`, `count`, `z`, `duration` |
+
+**Graphic labels:** a label can be a drawing instead of text, made with the shape language: `{ "shapes": [...], "box": [w, h], "size": 0.7, "at": ... }`. Use it for lightbulbs, sparkles, stink lines, sunglasses, glints and star bursts.
+- `attach: "<cast id>"` with `anchor: "head" | "eyes" | "hand" | "feet"` makes it follow that character. `pos` is then an offset.
+- `from: [dx, dy]` slides or drops it in from that offset over `dur` s (sunglasses landing on a nose).
+- `bob` floats it up and down.
+- `rot` rotates it.
+
+**Camera:** `roll` (rad) gives a Dutch angle.
 
 ### Lighting
 
