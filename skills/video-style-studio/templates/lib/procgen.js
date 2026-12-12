@@ -63,7 +63,7 @@ const HATS = {
   pickelhaube: (g, x, y, r) => { g.beginPath(); g.arc(x, y - r * 0.55, r * 0.98, Math.PI, 0); g.closePath(); g.fillStyle = '#1b1b1b'; g.fill(); g.stroke(); path(g, '#e8c04a', [[x - r * 0.18, y - r * 1.45], [x, y - r * 2.1], [x + r * 0.18, y - r * 1.45]]); ell(g, '#e8c04a', x, y - r * 1.0, r * 0.28, r * 0.22); },
   bowler: (g, x, y, r) => { ell(g, '#16161a', x, y - r * 0.62, r * 1.25, r * 0.2); g.beginPath(); g.arc(x, y - r * 0.7, r * 0.82, Math.PI, 0); g.closePath(); g.fillStyle = '#16161a'; g.fill(); g.stroke(); },
   hood: (g, x, y, r, c = '#6b4a35') => { g.beginPath(); g.arc(x, y - r * 0.1, r * 1.22, Math.PI * 0.92, Math.PI * 2.08); g.lineTo(x + r * 1.05, y + r * 0.6); g.lineTo(x - r * 1.05, y + r * 0.6); g.closePath(); g.fillStyle = c; g.fill(); g.stroke(); },
-  laurel: (g, x, y, r, c = '#e8c04a') => { for (const d of [-1, 1]) for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + d * (0.15 + k * 0.24); ell(g, k % 2 ? c : shade(c, 0.82), x + Math.cos(a) * r * 0.98, y - r * 0.05 + Math.sin(a) * r * 0.95, r * 0.2, r * 0.1, a + d * 1.2); } },
+  laurel: (g, x, y, r, c = '#f5c518') => { for (const d of [-1, 1]) for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + d * (0.12 + k * 0.22); ell(g, k % 2 ? c : shade(c, 0.85), x + Math.cos(a) * r * 1.06, y - r * 0.05 + Math.sin(a) * r * 1.02, r * 0.3, r * 0.14, a + d * 1.2); } ell(g, '#d0263b', x, y - r * 1.12, r * 0.12, r * 0.12); },
   headband: (g, x, y, r, c = '#d0263b') => { g.fillStyle = c; g.beginPath(); g.rect(x - r * 0.98, y - r * 0.72, r * 1.96, r * 0.26); g.fill(); g.stroke(); },
 };
 const HAIR = {

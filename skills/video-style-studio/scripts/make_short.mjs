@@ -53,7 +53,13 @@ step('mix', 'node', [path.join(here, 'mix_audio.mjs'), '.']);
 
 // 5. stills review: start, middle, end of every shot
 await mkdir(p('review'), { recursive: true });
-const frames = (T.shots ?? []).flatMap((s, i) => { const l = timings.shots[s.line ?? i]; return l ? [0.2, 0.55, 0.9].map((k) => (l.from + (l.to - l.from) * k).toFixed(2)) : []; });
+// each shot's span: its narration line, cut short where a later shot splits the line ("cut": { word } or seconds)
+const nw = (w) => String(w).toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+const cutAt = (s, l) => { if (s.cut === undefined || !l) return null; if (typeof s.cut === 'number') return l.from + s.cut;
+  const hits = (l.words ?? []).filter((w) => [w.w, ...String(w.w).split(/\s+/)].some((p) => nw(p).startsWith(nw(s.cut.word)))); return (hits[(s.cut.nth ?? 1) - 1]?.from ?? l.from) + (s.cut.offset ?? 0); };
+const spans = (T.shots ?? []).map((s, i) => { const l = timings.shots[s.line ?? i]; return l ? [cutAt(s, l) ?? l.from, l.to] : null; });
+spans.forEach((sp, i) => { const nx = T.shots[i + 1]; if (sp && nx?.cut !== undefined && spans[i + 1] && (nx.line ?? i + 1) === (T.shots[i].line ?? i)) sp[1] = spans[i + 1][0]; });
+const frames = spans.flatMap((sp) => (sp ? [0.2, 0.55, 0.9].map((k) => (sp[0] + (sp[1] - sp[0]) * k).toFixed(2)) : []));
 step('stills', 'node', [path.join(here, 'render_video.mjs'), 'index.html', 'review/stills', `--frames=${frames.join(',')}`, '--size=360x640']);
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', p('review/stills/sheet.png'), p('review/stills.png')]);
 console.log(`Review the stills: ${p('review/stills.png')} (three per shot, in order)`);

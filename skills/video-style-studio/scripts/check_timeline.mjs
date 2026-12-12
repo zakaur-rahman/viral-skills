@@ -74,6 +74,7 @@ for (const [k, f] of Object.entries(T.mascot?.sprites ?? {})) if (!(await exists
     const hits = line.words.filter((w) => [w.w, ...String(w.w).split(/\s+/)].some((p) => norm(p).startsWith(norm(c.word))));
     if (hits.length < (c.nth ?? 1)) err(`${where}: ${what} cue "${c.word}"${c.nth ? ` #${c.nth}` : ''} is not in the line: "${line.text}"`);
   };
+  if (s.cut !== undefined) cue(s.cut, 'cut');
   const cam = s.camera ?? {};
   if (cam.motion && !MOTIONS.includes(cam.motion)) err(`${where}: unknown camera motion "${cam.motion}" (${MOTIONS.join(', ')})`);
   (cam.shake ?? []).forEach((x) => cue(x.at, 'shake')); (cam.zoom_punch ?? []).forEach((x) => cue(x, 'zoom_punch'));

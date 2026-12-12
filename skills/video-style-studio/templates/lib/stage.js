@@ -47,6 +47,9 @@ export async function runStage(url = 'timeline.json') {
     if (!w) console.warn(`Word "${a.word}" not in shot ${SHOTS.indexOf(shot) + 1}; using the shot start`);
     return (w?.from ?? shot.from) + (a.offset ?? 0) + delay;
   };
+  // "cut": { word } (or seconds into the line) starts a shot partway through its narration line, for extra camera
+  // angles inside one line; the shot before it ends at the cut
+  SHOTS.forEach((s, i) => { if (s.cut === undefined) return; const c = at(s, s.cut); s.from = c; if (SHOTS[i - 1] && (SHOTS[i - 1].line ?? i - 1) === (s.line ?? i)) SHOTS[i - 1].to = c; });
   const shotAt = (t) => { let i = SHOTS.findIndex((s) => t < s.to); if (i < 0) i = SHOTS.length - 1; return i; };
 
   // ---------- scenes: living plates ----------
@@ -236,10 +239,10 @@ export async function runStage(url = 'timeline.json') {
       case 'drop': { const d = cur.duration ?? 0.3, k = clamp01(u / d); st.x = lerp(from[0], to[0], k); st.y = lerp(from[1], to[1], k * k); st.lean = (cur.tilt ?? 0) * (1 - k); // gravity, then a squash on impact
         if (u >= d) st.squash = 1 - 0.12 * decay(t, s0 + d, 9); break; }
       case 'rub_hands': { const dx = (def.shoulders[1][0] - def.shoulders[0][0]) / 2, c = t * 10; st.armL = [dx - 4 + 5 * Math.cos(c), L * 0.4 + 5 * Math.sin(c)]; st.armR = [-dx + 4 - 5 * Math.cos(c), L * 0.4 - 5 * Math.sin(c)]; st.bob = -1.5 * Math.abs(Math.sin(c)); break; }
-      case 'pinch_nose': case 'fan_face': { const e = def.face?.eyes ?? [def.shoulders[0], def.shoulders[1]], nx = (e[0][0] + e[e.length - 1][0]) / 2, ny = (e[0][1] + e[e.length - 1][1]) / 2 + 14;
-        st.armR = [nx - def.shoulders[1][0] + 6, ny - def.shoulders[1][1]]; st.lean = -0.12 * clamp01(u / 0.3);
+      case 'pinch_nose': case 'fan_face': { const e = def.face?.eyes ?? [def.shoulders[0], def.shoulders[1]], nx = (e[0][0] + e[e.length - 1][0]) / 2, ny = (e[0][1] + e[e.length - 1][1]) / 2 + 22; // on the nose, below the eyes
+        st.armR = [nx - def.shoulders[1][0] + 12, ny - def.shoulders[1][1]]; st.lean = -0.12 * clamp01(u / 0.3);
         if (act === 'fan_face') st.armL = [nx - def.shoulders[0][0] - 26 + 14 * Math.sin(t * 22), ny - def.shoulders[0][1] + 10]; break; }
-      case 'point_down': { const k = clamp01((u - 0.08) / 0.1); st.armR = { angle: lerp(-0.6, Math.PI / 2 - 0.55, ease(k)), reach: 0.98 }; st.lean = 0.06 * k; break; }
+      case 'point_down': { const k = clamp01((u - 0.08) / 0.1); st.armR = { angle: lerp(-0.6, Math.PI / 2 - 0.3, ease(k)), reach: 0.98 }; st.lean = 0.06 * k; break; }
       case 'nod': st.lean = 0.07 * Math.sin(t * 4.5 + seed) ** 2; st.bob = 2 * Math.sin(t * 4.5 + seed) ** 2; break;
       case 'shake_head': st.body = [3 * Math.sin(t * 11), 0]; break;
       default: { const sway = Math.sin(t * 1.1 + seed); st.armL = [-8 - 3 * sway, L * 0.85]; st.armR = [8 + 3 * sway, L * 0.85]; } // idle: weight shift, arms settle
@@ -323,7 +326,7 @@ export async function runStage(url = 'timeline.json') {
       const kk = clamp01((t - t0) / 0.22), s = kk < 1 ? 0.3 + 0.85 * Math.sin(kk * Math.PI * 0.62) / Math.sin(Math.PI * 0.62) : 1;
       let [lx, ly] = l.pos ?? [0, 0.3], lz = l.hud ? HUD_Z : (l.z ?? 1.3);
       if (l.attach && POSES[l.attach]) { const [ax, ay, az] = anchor(POSES[l.attach], l.anchor ?? 'head'); [lx, ly] = [ax + (l.pos?.[0] ?? 0), ay + (l.pos?.[1] ?? 0)]; lz = l.z ?? az + 0.05; }
-      if (l.from) { const k2 = clamp01((t - t0) / (l.dur ?? 0.35)), b = k2 < 1 ? 1 - (1 - k2) ** 3 : 1; lx += l.from[0] * (1 - b); ly += l.from[1] * (1 - b); } // slides or drops in from an offset
+      if (l.from) { const k2 = clamp01((t - t0) / (l.dur ?? 0.45)), b = k2 < 0.7 ? (k2 / 0.7) ** 2 : 1 - 0.12 * Math.sin((k2 - 0.7) / 0.3 * Math.PI); lx += l.from[0] * (1 - b); ly += l.from[1] * (1 - b); } // drops (or slides) in under gravity, then a small bounce
       if (l.bob) ly += Math.sin(t * 3.2) * l.bob;
       show(l.m, lx, ly, lz, { s: l.from ? 1 : s, rot: l.rot ?? 0 }); });
     if (mascot && shot.mascot_expression && mascotTex[shot.mascot_expression] && (MS.place ?? 'corner-left') !== 'hidden') {
