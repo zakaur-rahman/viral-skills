@@ -1,0 +1,87 @@
+{
+  "name": "YourChannel",
+  "niche": "mysteries, heists and unsolved cases, told without gore",
+  "audience": "adults who like puzzles",
+  "language": "en",
+  "tone": "low, measured and intriguing",
+  "length": [
+    45,
+    60
+  ],
+  "voice": {
+    "engine": "edge-tts",
+    "voice": "en-US-GuyNeural",
+    "rate": "+0%",
+    "wpm": 170
+  },
+  "hook": "the impossible detail first",
+  "outro": "Follow {name} for the next case. {joke}",
+  "look": "Moody painted noir illustration: deep shadows, one hard key light, rain and fog, muted teal and amber, film grain.",
+  "rules": [
+    "no gore, no victims' faces, no real victims named in prompts",
+    "say what is proven and what is only a theory",
+    "end on the open question"
+  ],
+  "banned_words": [
+    "blood",
+    "corpse"
+  ],
+  "video_model": {
+    "name": "Gemini (Veo)",
+    "clip_seconds": 10,
+    "fps": 24,
+    "clips_per_video": 4,
+    "separate_clips": 1,
+    "max_words_per_clip": 25,
+    "speaks_vo": true,
+    "continue_phrase": "Continue the same video. Hard cut to a new scene.",
+    "limit": "40 s of video per 5 hours, so the last 10 s is a separate new video",
+    "refuses": [
+      "anyone who reads as a minor in danger",
+      "named real public figures, even only in the story summary"
+    ]
+  },
+  "captions": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "size": 112,
+    "color": "#ffffff",
+    "outline": "#111111",
+    "highlight": [
+      "#ffd43b",
+      "#8be06a",
+      "#8ce8ff",
+      "#ff6b6b"
+    ]
+  },
+  "thumbnail": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "lines": 3,
+    "top": 0.105,
+    "colors": {
+      "title": "#f2f2f2",
+      "label": "#b3261e",
+      "labelText": "#ffffff",
+      "outline": "#0a0a0a"
+    }
+  },
+  "button": {
+    "text": "FOLLOW",
+    "done": "FOLLOWING",
+    "color": "#b3261e"
+  },
+  "music": [
+    "suspense",
+    "own royalty-free tracks (paths), or the built-in 'suspense'"
+  ],
+  "upload": {
+    "platforms": [
+      "youtube",
+      "instagram"
+    ],
+    "tool": "ask",
+    "time": "18:00 local",
+    "made_for_kids": "ask",
+    "ai_label": "ask"
+  },
+  "episodes": "EPISODES.md"
+}

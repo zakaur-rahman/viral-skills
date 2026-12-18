@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Installs every skill in this repo for the current user in Claude Code and Google Antigravity.
+# Installs every skill in this repo for the current user in Claude Code, Codex and Google Antigravity.
 # Run from the cloned repo:  sh install.sh
 set -e
 skills="$(cd "$(dirname "$0")" && pwd)/skills"
-for dir in "$HOME/.claude/skills" "$HOME/.gemini/config/skills"; do
+for dir in "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.gemini/config/skills"; do
   mkdir -p "$dir"
   count=0
   for src in "$skills"/*/; do
@@ -17,4 +17,4 @@ for dir in "$HOME/.claude/skills" "$HOME/.gemini/config/skills"; do
   done
   echo "Installed $count skills -> $dir"
 done
-echo "Done. Restart Claude Code / Antigravity. Needs Node 18+ and FFmpeg; Python 3.10+ for reference videos."
+echo "Done. Restart your agent (Claude Code / Codex / Antigravity). Needs Node 18+ and FFmpeg; Python 3.10+ for reference videos."

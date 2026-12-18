@@ -1,0 +1,83 @@
+{
+  "name": "YourChannel",
+  "niche": "science and how-things-work explainers",
+  "audience": "curious teens and adults",
+  "language": "en",
+  "tone": "warm, curious and clear, like a favourite teacher",
+  "length": [
+    45,
+    60
+  ],
+  "voice": {
+    "engine": "edge-tts",
+    "voice": "en-US-AvaNeural",
+    "rate": "+5%",
+    "wpm": 185
+  },
+  "hook": "the surprising fact or question first",
+  "outro": "Follow {name} for more. {joke}",
+  "look": "Bright stylised 3D clay look: soft rounded shapes, matte pastel materials, studio lighting with one warm key light, shallow depth of field. Clean simple backgrounds. Labels and arrows allowed when the prompt asks for them.",
+  "rules": [
+    "every claim checked against a reliable source",
+    "one idea per video",
+    "a simple diagram shot when a process is explained"
+  ],
+  "banned_words": [],
+  "video_model": {
+    "name": "Gemini (Veo)",
+    "clip_seconds": 10,
+    "fps": 24,
+    "clips_per_video": 4,
+    "separate_clips": 1,
+    "max_words_per_clip": 25,
+    "speaks_vo": true,
+    "continue_phrase": "Continue the same video. Hard cut to a new scene.",
+    "limit": "40 s of video per 5 hours, so the last 10 s is a separate new video",
+    "refuses": [
+      "anyone who reads as a minor in danger",
+      "named real public figures, even only in the story summary"
+    ]
+  },
+  "captions": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "size": 112,
+    "color": "#ffffff",
+    "outline": "#111111",
+    "highlight": [
+      "#ffd43b",
+      "#8be06a",
+      "#8ce8ff",
+      "#ff6b6b"
+    ]
+  },
+  "thumbnail": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "lines": 3,
+    "top": 0.105,
+    "colors": {
+      "title": "#ffffff",
+      "label": "#2f80ed",
+      "labelText": "#ffffff",
+      "outline": "#0b1a2b"
+    }
+  },
+  "button": {
+    "text": "FOLLOW",
+    "done": "FOLLOWING",
+    "color": "#2f80ed"
+  },
+  "music": [
+    "own royalty-free tracks (paths), or the built-in 'suspense'"
+  ],
+  "upload": {
+    "platforms": [
+      "youtube",
+      "instagram"
+    ],
+    "tool": "ask",
+    "time": "18:00 local",
+    "made_for_kids": "ask",
+    "ai_label": "ask"
+  },
+  "episodes": "EPISODES.md"
+}

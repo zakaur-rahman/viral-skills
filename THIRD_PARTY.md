@@ -23,3 +23,9 @@ These skills are copied unchanged from their authors' repositories by `scripts/s
 | `threejs-shaders` | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills/tree/0e181866f095b5f06d005133876e926515390d95/skills/threejs-shaders) | `0e18186` | MIT |
 | `threejs-textures` | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills/tree/0e181866f095b5f06d005133876e926515390d95/skills/threejs-textures) | `0e18186` | MIT |
 | `reverse-video` | [kelano86/reverse-video](https://github.com/kelano86/reverse-video/tree/0b4e1b329c38e7420aeb6d11488ab4c49ef90e7d/) | `0b4e1b3` | MIT |
+
+## Fonts
+
+| File | Source | Licence |
+|---|---|---|
+| `skills/ai-footage-shorts/assets/Fredoka-Bold.ttf` | [Fredoka](https://github.com/hafontia/Fredoka-One) via Google Fonts | SIL Open Font License 1.1 (`assets/OFL.txt`) |

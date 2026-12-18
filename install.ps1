@@ -1,6 +1,6 @@
-# Installs every skill in this repo for the current user in Claude Code and Google Antigravity.
+# Installs every skill in this repo for the current user in Claude Code, Codex and Google Antigravity.
 # Run from the cloned repo:  powershell -ExecutionPolicy Bypass -File install.ps1
-foreach ($dir in "$HOME\.claude\skills", "$HOME\.gemini\config\skills") {
+foreach ($dir in "$HOME\.claude\skills", "$HOME\.codex\skills", "$HOME\.gemini\config\skills") {
     New-Item -ItemType Directory -Force $dir | Out-Null
     foreach ($skill in Get-ChildItem (Join-Path $PSScriptRoot 'skills') -Directory) {
         $dest = Join-Path $dir $skill.Name
@@ -14,4 +14,4 @@ foreach ($dir in "$HOME\.claude\skills", "$HOME\.gemini\config\skills") {
     }
     Write-Host "Installed $((Get-ChildItem (Join-Path $PSScriptRoot 'skills') -Directory).Count) skills -> $dir"
 }
-Write-Host "Done. Restart Claude Code / Antigravity. Needs Node 18+ and FFmpeg; Python 3.10+ for reference videos."
+Write-Host "Done. Restart your agent (Claude Code / Codex / Antigravity). Needs Node 18+ and FFmpeg; Python 3.10+ for reference videos."

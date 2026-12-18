@@ -1,0 +1,84 @@
+{
+  "name": "YourChannel",
+  "niche": "funny weird true history",
+  "audience": "curious adults, no history background",
+  "language": "en",
+  "tone": "warm, quick and deadpan, like a comedian telling history",
+  "length": [
+    40,
+    50
+  ],
+  "voice": {
+    "engine": "edge-tts",
+    "voice": "en-US-AndrewNeural",
+    "rate": "+5%",
+    "wpm": 195
+  },
+  "hook": "the absurd outcome first",
+  "outro": "Subscribe to {name}. {joke}",
+  "look": "2D slapstick cartoon comedy style: hand-drawn characters with bold dark ink outlines, flat colours with light cel shading, big round white eyes with tiny black pupils, long noses. Detailed painted backgrounds with fine ink lines and soft watercolour texture. Exaggerated squash-and-stretch.",
+  "rules": [
+    "a story character does the outro",
+    "one running gag that comes back at the end"
+  ],
+  "banned_words": [],
+  "video_model": {
+    "name": "Gemini (Veo)",
+    "clip_seconds": 10,
+    "fps": 24,
+    "clips_per_video": 4,
+    "separate_clips": 1,
+    "max_words_per_clip": 25,
+    "speaks_vo": true,
+    "continue_phrase": "Continue the same cartoon. Hard cut to a new scene.",
+    "limit": "40 s of video per 5 hours, so the last 10 s is a separate new video",
+    "refuses": [
+      "anyone who reads as a minor in danger",
+      "named real public figures, even only in the story summary"
+    ]
+  },
+  "captions": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "size": 112,
+    "color": "#ffffff",
+    "outline": "#111111",
+    "highlight": [
+      "#ffd43b",
+      "#8be06a",
+      "#8ce8ff",
+      "#ff6b6b"
+    ]
+  },
+  "thumbnail": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "lines": 3,
+    "top": 0.105,
+    "colors": {
+      "title": "#ffe14d",
+      "label": "#e8262a",
+      "labelText": "#ffffff",
+      "outline": "#111111"
+    }
+  },
+  "button": {
+    "text": "SUBSCRIBE",
+    "done": "SUBSCRIBED",
+    "color": "#e8262a"
+  },
+  "music": [
+    "pizzicato",
+    "chase",
+    "suspense"
+  ],
+  "upload": {
+    "platforms": [
+      "youtube",
+      "instagram"
+    ],
+    "tool": "ask",
+    "time": "18:00 local",
+    "made_for_kids": "ask",
+    "ai_label": "ask"
+  },
+  "episodes": "EPISODES.md"
+}

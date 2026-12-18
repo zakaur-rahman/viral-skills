@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- Story thumbnail: one story picture + the full curiosity title, key word on a coloured label.
+  YouTube's Shorts grid crops about 8% off the top and bottom of a tall thumbnail, so the title starts at 10.5% and the story picture must sit between 12% and 90%.
+  Reads thumb.json beside it:
+  { "lines": ["WHY SALT IS", "*BANNED", "IN SPACE"],      * = the red label
+    "tall": { "z": 1.08, "x": -0.06, "y": 0.06 },          zoom, and where the picture's top left corner goes (parts of the page)
+    "wide": { "z": 0.62, "x": 0.4, "y": -0.5 },            zoom is part of the page width
+    "ban": [0.5, 0.5, 0.2],                             optional "forbidden" ring: centre and radius, parts of the picture (radius of its width)
+    "stickers": [["cube.png", 0.5, 0.5, 0.15, 20, 1]],    optional cut-outs: file, centre, width, degrees, 1 = mirrored
+    "colors": { "title": "#ffe14d", "label": "#e8262a", "labelText": "#ffffff", "outline": "#111111" },   optional, the channel's colours
+    "top": 0.105 }                                          optional: where the title starts, part of the height (tall only)
+  Needs frame.png and font.ttf (copy the channel's font, or the skill's assets/Fredoka-Bold.ttf, as font.ttf).
+  Render at 1080x1920 and 1280x720 with any headless browser (render_video.mjs --frames=0, or Playwright screenshot after window.__ready). -->
+<html><head><meta charset="utf-8">
+<style>@font-face { font-family: Title; src: url(font.ttf); font-weight: 700; } html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+const W = innerWidth, H = innerHeight, land = W > H, cv = document.getElementById('c'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+await document.fonts.load('700 100px Title');
+const T = await (await fetch('thumb.json')).json(), P = land ? T.wide : T.tall;
+const C = { title: '#ffe14d', label: '#e8262a', labelText: '#ffffff', outline: '#111111', ...(T.colors ?? {}) };
+const im = new Image(); im.src = 'frame.png'; await im.decode();
+const w = W * P.z, h = w * im.height / im.width, x = W * P.x, y = H * P.y;
+if (land) { g.filter = 'blur(18px) brightness(.45)'; const bh = W * im.height / im.width; g.drawImage(im, 0, (H - bh) / 2, W, bh); g.filter = 'none'; }
+const o = document.createElement('canvas'); o.width = W; o.height = H; const p = o.getContext('2d');
+p.filter = 'saturate(1.18) contrast(1.06)';
+if (y > 0) { p.save(); p.translate(0, y); p.scale(1, -1); p.drawImage(im, x, 0, w, h); p.restore(); } // mirrored picture above, hidden behind the title
+p.drawImage(im, x, y, w, h); p.filter = 'none';
+for (const [f, sx, sy, sw, deg, flip] of T.stickers ?? []) { const s = new Image(); s.src = f; await s.decode(); p.save(); p.translate(x + sx * w, y + sy * h); p.rotate(deg * Math.PI / 180); p.scale(flip ? -1 : 1, 1);
+  p.shadowColor = '#111'; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) { p.shadowOffsetX = a; p.shadowOffsetY = b; p.drawImage(s, -sw * w / 2, -sw * w * s.height / s.width / 2, sw * w, sw * w * s.height / s.width); } p.restore(); }
+if (T.ban) { const [bx, by, br] = T.ban, r = br * w; p.save(); p.translate(x + bx * w, y + by * h); p.lineCap = 'butt';
+  for (const [c, t] of [['#111', 0.36], ['#fff', 0.3], ['#e8262a', 0.2]]) { p.strokeStyle = c; p.lineWidth = r * t; p.beginPath(); p.arc(0, 0, r, 0, 7); p.stroke(); p.beginPath(); p.moveTo(-r * 0.7, -r * 0.7); p.lineTo(r * 0.7, r * 0.7); p.stroke(); }
+  p.strokeStyle = '#e8262a'; p.lineWidth = r * 0.2; p.beginPath(); p.arc(0, 0, r, 0, 7); p.stroke(); p.restore(); }
+if (land) { p.globalCompositeOperation = 'destination-in'; const m = p.createLinearGradient(x, 0, x + W * 0.07, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(1, '#000'); p.fillStyle = m; p.fillRect(0, 0, W, H); }
+g.drawImage(o, 0, 0);
+if (!land) { const d = g.createLinearGradient(0, 0, 0, H * 0.44); d.addColorStop(0, 'rgba(0,0,0,.72)'); d.addColorStop(0.7, 'rgba(0,0,0,.45)'); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(0, 0, W, H * 0.44); }
+// title: every line is fitted to the same width, so short words get big
+const box = land ? W * 0.4 : W * 0.88, max = land ? H * 0.27 : H * 0.095; let yy = 0; const L = T.lines.map((t) => {
+  const red = t[0] === '*', s = red ? t.slice(1) : t; g.font = '700 100px Title'; const k = Math.min(max, (red ? box * 0.9 : box) / g.measureText(s).width * 100), r = { s, red, k, y: yy + k * 0.5 }; yy += k * (red ? 1.12 : 0.98); return r; });
+g.save(); g.translate(land ? W * 0.225 : W / 2, land ? (H - yy) / 2 : H * (T.top ?? 0.105)); g.rotate(-0.03); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+for (const { s, red, k, y: t } of L) { g.font = `700 ${k}px Title`;
+  if (red) { const b = g.measureText(s).width + k * 0.5; g.fillStyle = C.outline; g.beginPath(); g.roundRect(-b / 2 - k * 0.06, t - k * 0.52, b + k * 0.12, k * 1.08, k * 0.2); g.fill(); g.fillStyle = C.label; g.beginPath(); g.roundRect(-b / 2, t - k * 0.46, b, k * 0.96, k * 0.15); g.fill(); g.fillStyle = C.labelText; g.fillText(s, 0, t + k * 0.04); }
+  else { g.lineWidth = k * 0.2; g.strokeStyle = C.outline; g.strokeText(s, 0, t + k * 0.04); g.fillStyle = C.title; g.fillText(s, 0, t); } }
+g.restore(); window.__ready = true;
+</script></body></html>

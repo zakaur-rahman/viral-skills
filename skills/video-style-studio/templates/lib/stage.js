@@ -1,7 +1,7 @@
 // Stage: plays a director's JSON timeline (timeline.json) as a finished animated short, with no per-video code.
 // Living painted backgrounds (lib/living.js), puppets with real limbs and live faces (lib/puppet.js), camera moves,
 // labels, effects, the host mascot and word-timed captions. Every frame is a pure function of time, so
-// render_video.mjs captures it exactly; window.__WOBBLEROOM.renderAtTime(t) is exposed for other capture tools.
+// render_video.mjs captures it exactly; window.__STAGE.renderAtTime(t) is exposed for other capture tools.
 // The JSON format and the action list are documented in references/stage.md.
 import * as THREE from 'three';
 import { ease, clamp01, lerp, shake, loadTimings, wordCaptions } from './core.js';
@@ -339,7 +339,7 @@ export async function runStage(url = 'timeline.json') {
     renderer.render(scene, camera);
   }
 
-  window.__WOBBLEROOM = { renderAtTime, totalDuration: timing.length, fps: T.fps ?? 30 };
+  window.__STAGE = { renderAtTime, totalDuration: timing.length, fps: T.fps ?? 30 };
   // preview: a scrubber with play/pause in a normal browser; hidden on export (?export=true, or a driven browser)
   const exporting = navigator.webdriver || new URLSearchParams(location.search).has('export');
   let clock = () => performance.now() / 1000; // render_video.mjs drives this clock
@@ -355,5 +355,5 @@ export async function runStage(url = 'timeline.json') {
   const loop = () => { renderAtTime(clock()); requestAnimationFrame(loop); };
   loop();
   window.__ready = true;
-  return window.__WOBBLEROOM;
+  return window.__STAGE;
 }

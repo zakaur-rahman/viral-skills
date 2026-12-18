@@ -1,0 +1,82 @@
+{
+  "name": "YourChannel",
+  "niche": "gentle bedtime stories and fables",
+  "audience": "children 3-8 and their parents",
+  "language": "en",
+  "tone": "soft, slow and kind, like a grandparent reading aloud",
+  "length": [
+    45,
+    60
+  ],
+  "voice": {
+    "engine": "edge-tts",
+    "voice": "en-US-JennyNeural",
+    "rate": "-5%",
+    "wpm": 150
+  },
+  "hook": "a cosy picture and a question",
+  "outro": "Sweet dreams from {name}. {joke}",
+  "look": "Soft storybook illustration: watercolour textures, rounded friendly animal characters, warm lamplight, gentle pastel colours, no sharp or scary shapes.",
+  "rules": [
+    "no peril, no villains who win, no scary sounds",
+    "animals and toys as the cast; no human children in prompts (models refuse them)",
+    "one kind lesson, said plainly at the end"
+  ],
+  "banned_words": [
+    "blood",
+    "scream",
+    "monster"
+  ],
+  "video_model": {
+    "name": "Gemini (Veo)",
+    "clip_seconds": 10,
+    "fps": 24,
+    "clips_per_video": 4,
+    "separate_clips": 1,
+    "max_words_per_clip": 25,
+    "speaks_vo": true,
+    "continue_phrase": "Continue the same video. Hard cut to a new scene.",
+    "limit": "40 s of video per 5 hours, so the last 10 s is a separate new video",
+    "refuses": [
+      "anyone who reads as a minor in danger",
+      "named real public figures, even only in the story summary"
+    ]
+  },
+  "captions": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "size": 112,
+    "color": "#ffffff",
+    "outline": "#111111",
+    "highlight": [
+      "#ffd43b",
+      "#8be06a",
+      "#8ce8ff",
+      "#ff6b6b"
+    ]
+  },
+  "thumbnail": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "lines": 3,
+    "top": 0.105,
+    "colors": {
+      "title": "#fff3c4",
+      "label": "#7b5cd6",
+      "labelText": "#ffffff",
+      "outline": "#2a2140"
+    }
+  },
+  "button": null,
+  "music": [
+    "own royalty-free tracks (paths), or the built-in 'suspense'"
+  ],
+  "upload": {
+    "platforms": [
+      "youtube"
+    ],
+    "tool": "ask",
+    "time": "19:00 local",
+    "made_for_kids": true,
+    "ai_label": "ask"
+  },
+  "episodes": "EPISODES.md"
+}

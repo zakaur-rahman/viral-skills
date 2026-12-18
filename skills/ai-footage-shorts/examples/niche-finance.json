@@ -1,0 +1,86 @@
+{
+  "name": "YourChannel",
+  "niche": "money, business and economic history stories",
+  "audience": "young adults starting to manage money",
+  "language": "en",
+  "tone": "confident, fast and a little cheeky, like a sharp business reporter",
+  "length": [
+    40,
+    55
+  ],
+  "voice": {
+    "engine": "edge-tts",
+    "voice": "en-US-ChristopherNeural",
+    "rate": "+8%",
+    "wpm": 200
+  },
+  "hook": "the number or the twist first",
+  "outro": "Follow {name}. {joke}",
+  "look": "Stylised 2D newsroom illustration: bold flat shapes, crisp outlines, green and gold accents, big readable numbers on screens and charts when the prompt names them.",
+  "rules": [
+    "no financial advice and no 'buy this' claims",
+    "every number has a source and a year",
+    "real companies are fine; no real people's faces"
+  ],
+  "banned_words": [
+    "guaranteed returns"
+  ],
+  "video_model": {
+    "name": "Gemini (Veo)",
+    "clip_seconds": 10,
+    "fps": 24,
+    "clips_per_video": 4,
+    "separate_clips": 1,
+    "max_words_per_clip": 25,
+    "speaks_vo": true,
+    "continue_phrase": "Continue the same video. Hard cut to a new scene.",
+    "limit": "40 s of video per 5 hours, so the last 10 s is a separate new video",
+    "refuses": [
+      "anyone who reads as a minor in danger",
+      "named real public figures, even only in the story summary"
+    ]
+  },
+  "captions": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "size": 112,
+    "color": "#ffffff",
+    "outline": "#111111",
+    "highlight": [
+      "#ffd43b",
+      "#8be06a",
+      "#8ce8ff",
+      "#ff6b6b"
+    ]
+  },
+  "thumbnail": {
+    "font": "assets/Fredoka-Bold.ttf",
+    "lines": 3,
+    "top": 0.105,
+    "colors": {
+      "title": "#f5d547",
+      "label": "#1aa260",
+      "labelText": "#ffffff",
+      "outline": "#0f1712"
+    }
+  },
+  "button": {
+    "text": "FOLLOW",
+    "done": "FOLLOWING",
+    "color": "#1aa260"
+  },
+  "music": [
+    "own royalty-free tracks (paths), or the built-in 'suspense'",
+    "pizzicato"
+  ],
+  "upload": {
+    "platforms": [
+      "youtube",
+      "instagram"
+    ],
+    "tool": "ask",
+    "time": "18:00 local",
+    "made_for_kids": "ask",
+    "ai_label": "ask"
+  },
+  "episodes": "EPISODES.md"
+}

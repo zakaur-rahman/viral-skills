@@ -6,9 +6,10 @@
 
 <p>
   <a href="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml"><img src="https://github.com/zakaur-rahman/viral-skills/actions/workflows/test.yml/badge.svg" alt="render test"></a>
-  <img src="https://img.shields.io/badge/version-3.4.0-7c3aed" alt="version 3.4.0">
+  <img src="https://img.shields.io/badge/version-3.5.0-7c3aed" alt="version 3.5.0">
   <img src="https://img.shields.io/badge/Claude%20Code-skill-d97757" alt="Claude Code skill">
   <img src="https://img.shields.io/badge/Google%20Antigravity-skill-4285f4" alt="Google Antigravity skill">
+  <img src="https://img.shields.io/badge/Codex%20%2F%20any%20agent-AGENTS.md-111111" alt="Codex and any agent">
   <img src="https://img.shields.io/badge/license-MIT-16a34a" alt="MIT license">
 </p>
 
@@ -22,7 +23,7 @@
 
 </div>
 
-Video Style Studio is a set of agent skills for **Claude Code** and **Google Antigravity**. It reverse-engineers how a channel's videos are made, shot by shot (characters, lighting, camera, pacing, captions, voice and sound effects), then builds *your* story the same way.
+Video Style Studio is a set of agent skills for **Claude Code**, **Codex**, **Google Antigravity** and any agent that reads [`AGENTS.md`](AGENTS.md). It reverse-engineers how a channel's videos are made, shot by shot (characters, lighting, camera, pacing, captions, voice and sound effects), then builds *your* story the same way.
 
 Everything is built in code with Three.js and rendered frame-perfect in a browser. There's no Blender, no render farm, and no paid API in the core pipeline.
 
@@ -160,7 +161,9 @@ sh install.sh                                          # macOS / Linux
 powershell -ExecutionPolicy Bypass -File install.ps1   # Windows
 ```
 
-This copies all 19 skills to `~/.claude/skills/` and `~/.gemini/config/skills/`. To update, run `git pull` and the installer again.
+This copies all 20 skills to `~/.claude/skills/`, `~/.codex/skills/` and `~/.gemini/config/skills/`. To update, run `git pull` and the installer again.
+
+**Any other agent:** `npx skills add zakaur-rahman/viral-skills`, or copy the folders in `skills/` into its skills folder. [`AGENTS.md`](AGENTS.md) tells it which skill fits which job.
 
 <details>
 <summary><b>Optional extras: reference videos, YouTube links, voiceover</b></summary>
@@ -266,11 +269,38 @@ The bundled guides are starting points written from general knowledge. A profile
 
 <br>
 
+## 🎞️ Shorts from AI footage, for any niche
+
+Prefer to make the pictures in an AI video tool? `ai-footage-shorts` does everything around it:
+- writes a fact-checked, directed script as paste-ready 10-second prompts;
+- checks what comes back, every join and every spoken line;
+- turns the footage into a finished Short with narration, captions, sound, a call-to-action button and a story thumbnail.
+
+It is tested end to end with Gemini (Veo). Everything about the channel lives in one `channel.json`, so the same method fits any niche:
+
+| Niche | Starter profile | Look and voice |
+|---|---|---|
+| Funny history | `channel.example.json` | slapstick cartoon, deadpan narrator |
+| Science explainers | `niche-science.json` | clay 3D, curious teacher |
+| Money and business | `niche-finance.json` | newsroom illustration, sharp reporter |
+| Bedtime stories | `niche-kids-stories.json` | soft storybook, gentle reader |
+| Mysteries | `niche-true-crime-lite.json` | painted noir, low narrator, no gore |
+| Motivation | `niche-motivation.json` | golden-hour photo-real, calm narrator |
+
+```text
+/ai-footage-shorts
+Topic: Why the Eiffel Tower was sold for scrap (twice)
+```
+The first time, it asks about your channel and writes `channel.json`.
+
+<br>
+
 ## 🧰 Included skills
 
 | Skill | Role | From |
 |---|---|---|
 | `video-style-studio` | The pipeline: styles, script, voice, sound, scene toolkit, render, critique | this repo |
+| `ai-footage-shorts` | Shorts from AI video-model footage (Gemini/Veo, Sora, Kling...): directed prompts, footage check, word-pinned edit, captions, sound, button, thumbnail; one `channel.json` per niche | this repo |
 | `watch` | Downloads and watches reference videos: frames plus transcript | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) |
 | `rea-video` | Shot-by-shot reverse engineering, and how to remake it | [JuneYaooo/rea-video](https://github.com/JuneYaooo/rea-video) |
 | `reverse-video` | Hard numbers for theirs and ours: cuts, talking %, pauses, caption timing, palette, loudness, named sound effects | [kelano86/reverse-video](https://github.com/kelano86/reverse-video) |

@@ -1,0 +1,8 @@
+opencv-python
+numpy
+pillow
+edge-tts
+faster-whisper
+# only needed to remove the video model's own narrator (sep.py); large download
+demucs
+torch

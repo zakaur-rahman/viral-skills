@@ -49,7 +49,7 @@ With no character sheets or paintings, describe the cast and the sets and the st
 
 | Key | Values |
 |-----|--------|
-| `kind` | `human` (default), `mascot` (the WobbleRoom host: bronze helmet, red plume, teal shirt), birds `emu`, `ostrich`, `chicken` (backward knees, claws, no arms), four-legged `horse`, `cow`, `pig`, `dog`, `cat` (hooves or paws, a quarter-step gait), `object` (shapes, below) |
+| `kind` | `human` (default), `mascot` (a recurring channel host: bronze helmet, red plume, teal shirt), birds `emu`, `ostrich`, `chicken` (backward knees, claws, no arms), four-legged `horse`, `cow`, `pig`, `dog`, `cat` (hooves or paws, a quarter-step gait), `object` (shapes, below) |
 | `build` | `average`, `thin`, `stout`, `tall`, `big`, `kid` (big head, short legs) |
 | `outfit` | `shirt`, `tshirt`, `coat`, `uniform` (collar, epaulettes, cross belts), `robe`, `toga`, `armor`, `vest`, `dress` |
 | `color`, `trim`, `pants`, `collar` | outfit colours (hex) |

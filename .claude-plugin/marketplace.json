@@ -8,7 +8,7 @@
     {
       "name": "video-style-studio",
       "source": "./",
-      "description": "Reference videos + your story in, a new video in that style out. Code-built (Three.js), voiced, scored, self-critiqued."
+      "description": "Reference videos + your story in, a new video in that style out (code-built, voiced, scored, self-critiqued). Or AI video-model footage in, a finished Short out, for any niche."
     }
   ]
 }
